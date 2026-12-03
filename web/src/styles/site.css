@@ -194,6 +194,11 @@ main {
   min-height: var(--at-size-target);
 }
 
+/* A short name (X) sits in the middle of its target, so the gap to its neighbors is even. */
+.socials a {
+  justify-content: center;
+}
+
 @media (pointer: coarse) {
   .site-nav a,
   .socials a,
