@@ -292,6 +292,30 @@ a:hover {
   border-bottom: var(--at-stroke-hairline) solid var(--at-rule);
 }
 
+/* Where the frame can share one date column across a list, it does: as
+   wide as the widest row's dates need, from the brand's date column to
+   twice it, so a reader's own time stacks under San Francisco's without
+   breaking a clock across lines, and every row's name still starts on
+   the same line. */
+@supports (grid-template-columns: subgrid) {
+  .evenings {
+    display: grid;
+    grid-template-columns:
+      fit-content(calc(var(--at-size-date-column) * 2))
+      minmax(0, 1fr);
+    column-gap: var(--at-space-4);
+  }
+
+  .evening {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+
+  .evening-when {
+    min-width: var(--at-size-date-column);
+  }
+}
+
 .evening-when {
   display: flex;
   flex-direction: column;
@@ -328,6 +352,27 @@ a:hover {
 .live {
   color: var(--at-slash);
   font-weight: 700;
+}
+
+/* The evening on the reader's own clocks, for one who keeps another
+   zone's: in the text's color, as the time they'll go by. A list's date
+   column sets it under San Francisco's, a part a line (the day where it
+   differs, the clock, the zone); a lineup's head and a phone's row give
+   it a line of its own. */
+.your-time {
+  color: var(--at-text);
+}
+
+.evening .your-time {
+  margin-top: var(--at-space-2);
+}
+
+.evening .your-time > span {
+  display: block;
+}
+
+.evening-head .your-time {
+  flex-basis: 100%;
 }
 
 .actions {
@@ -1187,9 +1232,20 @@ html[data-direction="back"]::view-transition-new(stage) {
     flex-wrap: wrap;
     gap: 0 var(--at-space-3);
   }
+
+  .evening .your-time {
+    flex-basis: 100%;
+    margin-top: 0;
+  }
+
+  .evening .your-time > span {
+    display: inline;
+  }
 }
 
-/* Where a finger points, every control is a button's height. */
+/* Where a finger points, every control is a button's height: as the
+   frame's pointer says, or as the host says of the reader's device
+   (main.ts, applyContext), where the frame can't tell. */
 
 @media (pointer: coarse) {
   .button,
@@ -1201,6 +1257,68 @@ html[data-direction="back"]::view-transition-new(stage) {
   .chip {
     min-height: var(--at-size-portrait-s);
   }
+}
+
+html[data-touch] .button,
+html[data-touch] .quiet,
+html[data-touch] .links a,
+html[data-touch] .about summary,
+html[data-touch] .search input,
+html[data-touch] .tab,
+html[data-touch] .chip {
+  min-height: var(--at-size-portrait-s);
+}
+
+/* Where the device covers an edge of the frame (a notch, a home bar), as
+   the host says, the view clears it by the least spacing token that does
+   (main.ts, clearSafeArea), over its own margins. */
+
+html[data-safe-top="4"] body {
+  padding-top: var(--at-space-4);
+}
+
+html[data-safe-top="8"] body {
+  padding-top: var(--at-space-8);
+}
+
+html[data-safe-top="12"] body {
+  padding-top: var(--at-space-12);
+}
+
+html[data-safe-right="4"] body {
+  padding-right: var(--at-space-4);
+}
+
+html[data-safe-right="8"] body {
+  padding-right: var(--at-space-8);
+}
+
+html[data-safe-right="12"] body {
+  padding-right: var(--at-space-12);
+}
+
+html[data-safe-bottom="4"] body {
+  padding-bottom: var(--at-space-4);
+}
+
+html[data-safe-bottom="8"] body {
+  padding-bottom: var(--at-space-8);
+}
+
+html[data-safe-bottom="12"] body {
+  padding-bottom: var(--at-space-12);
+}
+
+html[data-safe-left="4"] body {
+  padding-left: var(--at-space-4);
+}
+
+html[data-safe-left="8"] body {
+  padding-left: var(--at-space-8);
+}
+
+html[data-safe-left="12"] body {
+  padding-left: var(--at-space-12);
 }
 
 @media (forced-colors: active) {

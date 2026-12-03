@@ -3,7 +3,7 @@ import { displayName, topicOf } from "allthings-core/src/lockup.ts";
 import { neighborhoodOf } from "allthings-core/src/places.ts";
 import { isPlaceholderTagline } from "allthings-core/src/tagline.ts";
 import { type Child, cursor, h, link, spoken } from "./dom.ts";
-import { count, day, simpleDate, timeRange } from "./format.ts";
+import { count, day, simpleDate, timeRange, yourTimeParts } from "./format.ts";
 
 /**
  * What every view says of an evening, as the site's lists say it
@@ -37,6 +37,57 @@ export function eveningName(
 export const neighborhood = (event: Pick<EventSummary, "venue">) =>
   neighborhoodOf([event.venue?.address ?? null, event.venue?.name ?? null]);
 
+/**
+ * When the evening is on the reader's own clocks, beside San Francisco's,
+ * for a reader who keeps another zone's; hidden for one who keeps San
+ * Francisco's. It names its times, so it can say them again when the host
+ * says the reader's zone has changed (retellYourTimes).
+ */
+export function yourTimeOf(
+  event: Pick<EventSummary, "startsAt" | "endsAt">,
+): HTMLElement {
+  const line = h("span", {
+    class: "your-time",
+    "data-starts": event.startsAt,
+    "data-ends": event.endsAt,
+  });
+  tellYourTime(line);
+  return line;
+}
+
+/**
+ * Says the line in parts, a span each, so a narrow column can set them a
+ * line each (the day where it differs, the clock, the zone) while the
+ * text still reads as one sentence: "Thu Oct 1, 9:30 AM–12:30 PM GMT+9,
+ * your time".
+ */
+function tellYourTime(line: HTMLElement): void {
+  const { starts, ends } = line.dataset;
+  const theirs =
+    starts === undefined || ends === undefined
+      ? null
+      : yourTimeParts(starts, ends);
+  line.hidden = theirs === null;
+  line.replaceChildren(
+    ...(theirs === null
+      ? []
+      : [
+          theirs.day === null
+            ? null
+            : h("span", { class: "your-day" }, `${theirs.day}, `),
+          h("span", { class: "your-clock" }, `${theirs.clock} `),
+          h("span", { class: "your-zone" }, `${theirs.zone}, your time`),
+        ].filter((part) => part !== null)),
+  );
+}
+
+/** Says every evening's time again on the reader's clocks, as they are now. */
+export function retellYourTimes(root: ParentNode): void {
+  for (const line of root.querySelectorAll<HTMLElement>(".your-time")) {
+    tellYourTime(line);
+  }
+}
+
 /** "Live now", for an evening under way: said once, beside its date. */
 export const liveMark = (): HTMLElement =>
   h("span", { class: "live at-type-meta" }, "Live now");
@@ -62,6 +113,7 @@ export function eveningWhen(event: EventSummary): HTMLElement {
       { class: "evening-time" },
       timeRange(event.startsAt, event.endsAt),
     ),
+    yourTimeOf(event),
     event.status === "live" ? liveMark() : null,
   );
 }
