@@ -1047,6 +1047,166 @@ html[data-direction="back"]::view-transition-new(stage) {
   color: var(--at-meta);
 }
 
+/* The letter (letter.ts): an issue as its page sets it, the month over
+   its title, each section's items to the measure of prose, then the
+   closing, set larger beside a rule in the slash's color. Before the
+   first issue, what the letter is, and the parts of every issue,
+   numbered. */
+
+.letter-page {
+  gap: var(--at-space-6);
+}
+
+.letter-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-2);
+  border-top: var(--at-stroke-heavy) solid var(--at-text);
+  padding-top: var(--at-space-3);
+}
+
+.letter-kicker {
+  color: var(--at-meta);
+}
+
+.letter-kicker .plain {
+  color: inherit;
+}
+
+.letter-items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-4);
+  max-width: var(--at-measure-prose);
+}
+
+.letter-item {
+  line-height: 1.55;
+}
+
+.letter-item strong {
+  font-weight: 800;
+}
+
+.letter-closing {
+  max-width: var(--at-measure-statement);
+  border-left: var(--at-stroke-heavy) solid var(--at-slash);
+  padding-left: var(--at-space-5);
+  font-size: var(--at-type-statement-size);
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.letter-colophon {
+  color: var(--at-meta);
+}
+
+.letter-contents {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--at-size-tile-m), 1fr));
+  column-gap: var(--at-layout-gutter);
+  counter-reset: part;
+}
+
+.letter-contents-item {
+  display: flex;
+  align-items: baseline;
+  gap: var(--at-space-3);
+  padding: var(--at-space-3) 0;
+  border-bottom: var(--at-stroke-hairline) solid var(--at-rule);
+  font-size: var(--at-type-list-name-size);
+  font-weight: 800;
+  line-height: 1.2;
+  counter-increment: part;
+}
+
+.letter-contents-item::before {
+  content: counter(part, decimal-leading-zero);
+  color: var(--at-meta);
+  font-family: var(--at-font-mono);
+  font-size: var(--at-type-meta-size);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+}
+
+.letter-contents-closing {
+  font-weight: 500;
+}
+
+.letter-made {
+  color: var(--at-meta);
+}
+
+/* A section's paragraphs on their way: each a few lines, a beat apart. */
+.sketch-paragraph .sketch-bar {
+  display: block;
+}
+
+.sketch-paragraph .sketch-bar + .sketch-bar {
+  margin-top: var(--at-space-2);
+}
+
+.sketch-paragraph:nth-child(2) .sketch-bar {
+  animation-delay: 140ms;
+}
+
+.sketch-paragraph:nth-child(3) .sketch-bar {
+  animation-delay: 280ms;
+}
+
+/* A full screen at least the site's xl breakpoint wide sets the letter as
+   a paper sets its sections: each heading in the margin, its items beside
+   it under one rule across both, and the closing and what follows in the
+   items' column. Narrower, it reads down one column, as in a chat. */
+html[data-mode="fullscreen"] .letter-page:not(.letter-empty) {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 9fr);
+  gap: var(--at-space-6) var(--at-layout-gutter);
+}
+
+html[data-mode="fullscreen"] .letter-page:not(.letter-empty) > * {
+  grid-column: 2;
+}
+
+html[data-mode="fullscreen"] .letter-page:not(.letter-empty) > .letter-head {
+  grid-column: 1 / -1;
+}
+
+html[data-mode="fullscreen"] .letter-page:not(.letter-empty) > .letter-section {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 9fr);
+  gap: var(--at-space-3) var(--at-layout-gutter);
+  border-top: var(--at-stroke-rule) solid var(--at-text);
+  padding-top: var(--at-space-2);
+}
+
+html[data-mode="fullscreen"] .letter-section > .part-title {
+  border-top: 0;
+  padding-top: 0;
+}
+
+@media (--at-below-xl) {
+  html[data-mode="fullscreen"] .letter-page:not(.letter-empty),
+  html[data-mode="fullscreen"]
+    .letter-page:not(.letter-empty)
+    > .letter-section {
+    display: flex;
+  }
+
+  html[data-mode="fullscreen"]
+    .letter-page:not(.letter-empty)
+    > .letter-section {
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  html[data-mode="fullscreen"] .letter-section > .part-title {
+    border-top: var(--at-stroke-rule) solid var(--at-text);
+    padding-top: var(--at-space-2);
+  }
+}
+
 /* The guide (guide.ts): what's next on a line from today, then every
    happening by its stars. */
 
