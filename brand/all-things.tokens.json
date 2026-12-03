@@ -611,6 +611,13 @@
       },
       "$description": "The smallest square control: the mode's icon."
     },
+    "touch": {
+      "$value": {
+        "value": 44,
+        "unit": "px"
+      },
+      "$description": "The smallest side of a control a finger hits: on a coarse pointer, a link or icon in the header and footer (WCAG 2.5.5)."
+    },
     "button": {
       "$value": {
         "value": 56,
