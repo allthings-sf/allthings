@@ -74,18 +74,20 @@ export const desktop1x = "(max-resolution: 1.49dppx)";
 
 /**
  * A length `factor` larger: its size and floor to a tenth of a pixel, always
- * rounded down so it is never past `factor`, its share of the screen or
- * container to the hundredth.
+ * rounded down so it is never past `factor`. Its share of the screen or
+ * container stays as it is: a share of the window is the same device pixels
+ * at any zoom, so growing it would step down at the 1x cutoff with nothing
+ * from zoom to offset it. With the share fixed, a fluid length's floor and
+ * ceiling grow and the middle doesn't, and (zoom x length) never falls as
+ * zoom grows, cutoff included.
  */
 export function scaled(
   { px, fluid }: Pick<Dimension, "px" | "fluid">,
   factor: number,
 ): Pick<Dimension, "px" | "fluid"> {
-  const share = (value: number) => Math.round(value * factor * 100) / 100;
   const whole = (value: number) => Math.floor(value * factor * 10) / 10;
-  if (fluid === undefined) return { px: whole(px), fluid };
-  if ("container" in fluid) {
-    return { px: whole(px), fluid: { container: share(fluid.container) } };
+  if (fluid === undefined || "container" in fluid) {
+    return { px: whole(px), fluid };
   }
   return {
     px: whole(px),
@@ -93,7 +95,7 @@ export function scaled(
       ...(fluid.min === undefined
         ? {}
         : { min: { value: whole(fluid.min.value), unit: "px" as const } }),
-      viewport: share(fluid.viewport),
+      viewport: fluid.viewport,
     },
   };
 }
@@ -204,25 +206,29 @@ export function themeCss(file: TokenFile, textures: Textures = {}): string {
   const display = dimensions(file, "fontSize").find(
     (token) => token.name === "display",
   )?.px;
-  if (display === undefined) throw new Error("No display font size");
-  const larger = [
-    ...typeRoles(file)
-      .filter((role) => role.size < display)
-      .map(
-        (role) =>
-          `--at-type-${kebab(role.name)}-size: ${length(scaled({ px: role.size, fluid: role.fluid }, factor))};`,
-      ),
-    ...dimensionGroups.flatMap((group) =>
-      dimensions(file, group)
-        .filter((token) =>
-          group === "fontSize" ? token.px < display : token.withType,
-        )
-        .map(
-          (token) =>
-            `--at-${kebab(group)}-${kebab(token.name)}: ${length(scaled(token, factor))};`,
-        ),
-    ),
-  ];
+  // Without a display size nothing is known to be past the reading bars, so
+  // nothing grows: a token file that only declares breakpoints still builds.
+  const larger =
+    display === undefined
+      ? []
+      : [
+          ...typeRoles(file)
+            .filter((role) => role.size < display)
+            .map(
+              (role) =>
+                `--at-type-${kebab(role.name)}-size: ${length(scaled({ px: role.size, fluid: role.fluid }, factor))};`,
+            ),
+          ...dimensionGroups.flatMap((group) =>
+            dimensions(file, group)
+              .filter((token) =>
+                group === "fontSize" ? token.px < display : token.withType,
+              )
+              .map(
+                (token) =>
+                  `--at-${kebab(group)}-${kebab(token.name)}: ${length(scaled(token, factor))};`,
+              ),
+          ),
+        ];
   const onDesktop1x =
     larger.length === 0
       ? []

@@ -397,40 +397,74 @@ describe("reading sizes, at the accessibility framework's excellent bar", () => 
     expect(factor).toBe(1.0869);
   });
 
-  test("never render body smaller from one zoom step to the next, on any display", () => {
+  test("never render text smaller from one zoom step to the next, on any display or window", () => {
     // Browsers' page zoom moves in these steps, in percent.
     const steps = {
-      chrome: [25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400, 500],
+      chrome: [
+        25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400,
+        500,
+      ],
       safari: [50, 75, 85, 100, 115, 125, 150, 175, 200, 250, 300, 400, 500],
-      firefox: [30, 50, 67, 80, 90, 100, 110, 120, 133, 150, 170, 200, 240, 300, 500],
+      firefox: [
+        30, 50, 67, 80, 90, 100, 110, 120, 133, 150, 170, 200, 240, 300, 500,
+      ],
     };
     // Native device pixel ratios: a 1x monitor, the 125% and 150% scales of
     // Windows, and 2x to 3x laptops, tablets and phones.
     const natives = [1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 3];
-    const body = role("body");
+    // Windows, in device pixels wide at 100% zoom. Zooming in narrows the
+    // window in CSS pixels, so a role set by the window's width is checked
+    // across these too.
+    const windows = [800, 1200, 1920, 2560, 5120];
+    // The roles people read, fluid or not, up to the display size.
+    const reading = typeRoles(tokens).filter((each) => each.size < displaySize);
+    expect(reading.some((each) => each.fluid !== undefined)).toBe(true);
     // The size on the screen in device pixels: CSS px x the device pixel ratio.
-    const onScreen = (native: number, percent: number) => {
+    const onScreen = (
+      each: (typeof reading)[number],
+      native: number,
+      window: number,
+      percent: number,
+    ) => {
       const dpr = native * (percent / 100);
-      return (
-        (sizeOn(body.size, body.fluid, { ...displays.ultrawide1x, dpr }) ?? 0) *
-        dpr
-      );
+      const display = {
+        ...displays.ultrawide1x,
+        dpr,
+        width: (window / percent) * 100,
+      };
+      return (sizeOn(each.size, each.fluid, display) ?? 0) * dpr;
     };
     const drops: unknown[] = [];
     for (const [browser, list] of Object.entries(steps)) {
-      for (const native of natives) {
-        list.slice(1).forEach((to, index) => {
-          const from = list[index] ?? 0;
-          if (onScreen(native, to) < onScreen(native, from)) {
-            drops.push([browser, native, from, to]);
+      for (const each of reading) {
+        for (const native of natives) {
+          for (const window of windows) {
+            list.slice(1).forEach((to, index) => {
+              const from = list[index] ?? 0;
+              if (
+                onScreen(each, native, window, to) <
+                onScreen(each, native, window, from) - 1e-9
+              ) {
+                drops.push([each.name, browser, native, window, from, to]);
+              }
+            });
           }
-        });
+        }
       }
     }
     expect(drops).toEqual([]);
     // Held by the enlargement being under the closest two steps' ratio.
     expect(factor).toBeLessThan(125 / 115);
     expect(factor).toBeLessThan(120 / 110);
+  });
+
+  test("build a token file without a display size, with no 1x block", () => {
+    const file = structuredClone(source) as Record<string, any>;
+    delete file.fontSize.display;
+    const decoded = Schema.decodeUnknownExit(TokenFile)(file);
+    const css = decoded._tag === "Success" ? themeCss(decoded.value) : "";
+    expect(css).toContain("--at-layout-margin");
+    expect(css).not.toContain("max-resolution");
   });
 
   test("write the 1x sizes in one media query on :root, by resolution alone", () => {
@@ -466,9 +500,10 @@ describe("reading sizes, at the accessibility framework's excellent bar", () => 
     expect(
       degrees(22 * role("body").xHeight, displays.ultrawide1x),
     ).toBeLessThan(bars.body);
+    // A share of the window stays as it is; only the floor and ceiling grow.
     expect(scaled({ px: 72, fluid: { viewport: 12 } }, 1.5)).toEqual({
       px: 108,
-      fluid: { viewport: 18 },
+      fluid: { viewport: 12 },
     });
     const fluid = { min: { value: 18, unit: "px" }, viewport: 2.2 } as const;
     expect(sizeAt(22, fluid, 800)).toBe(18);
