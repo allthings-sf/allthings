@@ -154,14 +154,135 @@ a:hover {
   text-transform: uppercase;
 }
 
+/* A call on its way (sketch.ts): the view's own shape, a rule where each
+   line will be, as tall as that line's type, under the head the arguments
+   say. The rules breathe, each row a beat after the one above it, until
+   allthings answers; for readers who prefer less motion they stay still. */
+
+.sketch-bar {
+  display: inline-block;
+  max-width: 100%;
+  line-height: 1;
+  vertical-align: middle;
+  background: var(--at-rule);
+  animation: at-breathe 1100ms ease-in-out infinite alternate;
+}
+
+.sketch-bar[data-width="s"] {
+  width: var(--at-size-tile-s);
+}
+
+.sketch-bar[data-width="m"] {
+  width: var(--at-size-tile-m);
+}
+
+.sketch-bar[data-width="l"] {
+  width: var(--at-size-tile-l);
+}
+
+@keyframes at-breathe {
+  to {
+    opacity: 0.45;
+  }
+}
+
+.sketch-row:nth-child(2) .sketch-bar,
+.sketch-person:nth-child(2) .sketch-bar {
+  animation-delay: 140ms;
+}
+
+.sketch-row:nth-child(3) .sketch-bar,
+.sketch-person:nth-child(3) .sketch-bar {
+  animation-delay: 280ms;
+}
+
+.sketch-row:nth-child(4) .sketch-bar,
+.sketch-person:nth-child(4) .sketch-bar {
+  animation-delay: 420ms;
+}
+
+.sketch-row:nth-child(5) .sketch-bar {
+  animation-delay: 560ms;
+}
+
+/* A year's statement sets its two lines a line each. */
+.statement .sketch-bar {
+  display: block;
+}
+
+.statement .sketch-bar + .sketch-bar {
+  margin-top: var(--at-space-2);
+}
+
+/* A chip's and a search box's height, as the controls they stand for. */
+.sketch-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--at-space-2);
+}
+
+.sketch-chips .sketch-bar,
+.sketch-search .sketch-bar {
+  height: var(--at-size-target);
+}
+
+.sketch-person {
+  display: flex;
+  align-items: center;
+  gap: var(--at-space-3);
+  padding: var(--at-space-4) 0;
+  border-bottom: var(--at-stroke-hairline) solid var(--at-rule);
+}
+
+.sketch-person-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-1);
+  min-width: 0;
+}
+
+.sketch-portrait {
+  flex: none;
+  width: var(--at-size-portrait-s);
+  height: var(--at-size-portrait-s);
+  background: var(--at-rule);
+}
+
+.sketch-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--at-size-tile-s), 1fr));
+  gap: var(--at-space-4) var(--at-layout-gutter);
+}
+
+.sketch-figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-1);
+  border-top: var(--at-stroke-rule) solid var(--at-rule);
+  padding-top: var(--at-space-2);
+}
+
+.sketch-figure-number {
+  font-size: var(--at-font-size-figure);
+  line-height: 1;
+}
+
+/* A call the host cancelled: its reason, as the host gave it. */
+.notice-reason {
+  margin-top: var(--at-space-1);
+  overflow-wrap: anywhere;
+}
+
 /* Evenings: a light date, the name heavy with its slash, the place bolder
    than the date but clearly secondary (brand/foundations.md, "Layout"). */
 
-.evenings {
+.evenings,
+.sketch-rows {
   border-top: var(--at-stroke-hairline) solid var(--at-rule);
 }
 
-.evening {
+.evening,
+.sketch-row {
   display: grid;
   grid-template-columns: var(--at-size-date-column) minmax(0, 1fr);
   column-gap: var(--at-space-4);
@@ -1089,7 +1210,8 @@ html[data-direction="back"]::view-transition-new(stage) {
 }
 
 @media (--at-below-s) {
-  .evening {
+  .evening,
+  .sketch-row {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -1221,7 +1343,8 @@ html[data-safe-left="12"] body {
   .evening,
   .figure,
   .map-dot,
-  .timeline-entry {
+  .timeline-entry,
+  .sketch-bar {
     animation: none;
   }
 
