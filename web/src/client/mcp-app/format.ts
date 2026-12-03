@@ -3,7 +3,8 @@
  * clocks of San Francisco whatever the reader's zone: the same strings,
  * from the browser's Intl rather than Effect's DateTime, which the view
  * doesn't bundle. Only numbers are read from Intl's parts, so the text
- * never depends on the reader's locale.
+ * never depends on the reader's locale. Where the reader keeps another
+ * zone's clocks, an evening also says when it is on theirs (yourTime).
  */
 
 /** Where every evening happens; the contract's `timeZone` says the same. */
@@ -25,15 +26,24 @@ const months = [
   "Dec",
 ] as const;
 
-const parts = new Intl.DateTimeFormat("en-US", {
-  timeZone,
-  year: "numeric",
-  month: "numeric",
-  day: "numeric",
-  hour: "numeric",
-  minute: "numeric",
-  hourCycle: "h23",
-});
+/** Each zone's formatter, made once: Intl's are slow to make. */
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+const partsIn = (zone: string): Intl.DateTimeFormat => {
+  const made =
+    formatters.get(zone) ??
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: zone,
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+      hour: "numeric",
+      minute: "numeric",
+      hourCycle: "h23",
+    });
+  formatters.set(zone, made);
+  return made;
+};
 
 interface Local {
   readonly year: number;
@@ -44,10 +54,10 @@ interface Local {
   readonly weekDay: number;
 }
 
-/** The instant's date and time in San Francisco. */
-function local(instant: string): Local {
+/** The instant's date and time on `zone`'s clocks, San Francisco's unless said. */
+function local(instant: string, zone: string = timeZone): Local {
   const read = Object.fromEntries(
-    parts
+    partsIn(zone)
       .formatToParts(new Date(instant))
       .filter((part) => part.type !== "literal")
       .map((part) => [part.type, Number(part.value)]),
@@ -74,8 +84,8 @@ export function simpleDate(instant: string): string {
 }
 
 /** "Wed Sep 30": the day of an evening. */
-export function day(instant: string): string {
-  const { weekDay, month, day: date } = local(instant);
+export function day(instant: string, zone: string = timeZone): string {
+  const { weekDay, month, day: date } = local(instant, zone);
   return `${weekdays[weekDay] ?? ""} ${months[month - 1] ?? ""} ${date}`;
 }
 
@@ -85,8 +95,8 @@ export function fullDate(instant: string): string {
 }
 
 /** "5:30 PM": the time of an evening. */
-export function clockTime(instant: string): string {
-  const { hour, minute } = local(instant);
+export function clockTime(instant: string, zone: string = timeZone): string {
+  const { hour, minute } = local(instant, zone);
   const twelveHour = hour % 12 === 0 ? 12 : hour % 12;
   return `${twelveHour}:${twoDigits(minute)} ${hour < 12 ? "AM" : "PM"}`;
 }
@@ -95,10 +105,17 @@ export function clockTime(instant: string): string {
  * "5:30–8:30 PM", "10:30 AM–8:30 PM", or, past midnight, "8:00 PM – Wed
  * Nov 5, 1:00 AM": when an evening starts and ends, each said once.
  */
-export function timeRange(start: string, end: string): string {
-  const [from, to] = [clockTime(start), clockTime(end)];
-  if (day(start) !== day(end) || local(start).year !== local(end).year) {
-    return `${from} – ${day(end)}, ${to}`;
+export function timeRange(
+  start: string,
+  end: string,
+  zone: string = timeZone,
+): string {
+  const [from, to] = [clockTime(start, zone), clockTime(end, zone)];
+  if (
+    day(start, zone) !== day(end, zone) ||
+    local(start, zone).year !== local(end, zone).year
+  ) {
+    return `${from} – ${day(end, zone)}, ${to}`;
   }
   const [fromClock = "", fromHalf] = from.split(" ");
   const [toClock = "", toHalf] = to.split(" ");
@@ -138,4 +155,69 @@ export function simpleDays(from: string, to: string): string {
   if (fromYear !== toYear) return `${first}–${toYear}.${toMonth}.${toDay}`;
   if (fromMonth !== toMonth) return `${first}–${toMonth}.${toDay}`;
   return fromDay === toDay ? first : `${first}–${toDay}`;
+}
+
+/**
+ * The zone the reader keeps, as the host says it (its context's
+ * `timeZone`), or else as their browser does; undefined for a name Intl
+ * doesn't know, which is then never used.
+ */
+let readerZone: string | undefined = knownZone(
+  Intl.DateTimeFormat().resolvedOptions().timeZone,
+);
+
+/** `zone` when Intl knows it, else undefined. */
+function knownZone(zone: string | undefined): string | undefined {
+  if (zone === undefined || zone === "") return undefined;
+  try {
+    partsIn(zone);
+    return zone;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Takes the zone the host says the reader keeps. One Intl doesn't know is
+ * ignored, and the zone known before is kept.
+ */
+export function setReaderZone(zone: string): void {
+  readerZone = knownZone(zone) ?? readerZone;
+}
+
+/** "EST", "GMT+1": the zone's short name at the instant, in English. */
+function zoneName(instant: string, zone: string): string {
+  return (
+    new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "short" })
+      .formatToParts(new Date(instant))
+      .find((part) => part.type === "timeZoneName")?.value ?? zone
+  );
+}
+
+const sameClock = (a: Local, b: Local): boolean =>
+  a.year === b.year &&
+  a.month === b.month &&
+  a.day === b.day &&
+  a.hour === b.hour &&
+  a.minute === b.minute;
+
+/**
+ * "8:30–11:30 PM EST", or "Thu Oct 1, 9:30 AM–12:30 PM GMT+9" on another
+ * day: when an evening is on the reader's clocks, or null where they read
+ * the same as San Francisco's.
+ */
+export function yourTime(
+  start: string,
+  end: string,
+  zone: string | undefined = readerZone,
+): string | null {
+  if (zone === undefined) return null;
+  if (
+    sameClock(local(start), local(start, zone)) &&
+    sameClock(local(end), local(end, zone))
+  ) {
+    return null;
+  }
+  const otherDay = day(start, zone) !== day(start);
+  return `${otherDay ? `${day(start, zone)}, ` : ""}${timeRange(start, end, zone)} ${zoneName(start, zone)}`;
 }

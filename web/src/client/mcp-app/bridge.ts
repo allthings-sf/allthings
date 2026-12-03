@@ -30,6 +30,20 @@ export interface HostContext {
     readonly maxHeight?: number;
   };
   readonly platform?: "web" | "desktop" | "mobile";
+  /** The reader's zone, as IANA names it ("America/New_York"). */
+  readonly timeZone?: string;
+  /** What the reader points with. */
+  readonly deviceCapabilities?: {
+    readonly touch?: boolean;
+    readonly hover?: boolean;
+  };
+  /** How far, in CSS pixels, each edge of the frame is covered by the device. */
+  readonly safeAreaInsets?: {
+    readonly top: number;
+    readonly right: number;
+    readonly bottom: number;
+    readonly left: number;
+  };
 }
 
 /** What a host can do for the view (McpUiHostCapabilities), as far as it's read. */

@@ -19,9 +19,10 @@ import {
   eveningsView,
   isSelection,
   listTitles,
+  retellYourTimes,
   type Selection,
 } from "./evenings.ts";
-import { fullDate } from "./format.ts";
+import { fullDate, setReaderZone } from "./format.ts";
 import { type CallTool, type Host, hostOf, type ToolResult } from "./host.ts";
 import { swap } from "./motion.ts";
 import { peopleView } from "./people.ts";
@@ -111,10 +112,57 @@ const errorOf = (result: ToolResult): string =>
   result.content?.find((part) => part.type === "text")?.text ??
   "allthings couldn't answer that just now.";
 
-/** Follows the host's theme (Paper for light, Night for dark) and frame. */
+/**
+ * The spacing tokens an edge the device covers is cleared by (mcp-app.css,
+ * html[data-safe-*]): the least that clears it, or the largest.
+ */
+const clearances = [
+  { token: "4", pixels: 16 },
+  { token: "8", pixels: 32 },
+  { token: "12", pixels: 48 },
+] as const;
+
+/** Each edge, by the data attribute that clears it. */
+const edges = {
+  top: "safeTop",
+  right: "safeRight",
+  bottom: "safeBottom",
+  left: "safeLeft",
+} as const;
+
+/** Clears each edge of the frame the device covers (a notch, a home bar). */
+function clearSafeArea(insets: NonNullable<HostContext["safeAreaInsets"]>) {
+  for (const [side, name] of Object.entries(edges)) {
+    const inset = insets[side as keyof typeof edges];
+    if (typeof inset !== "number" || !(inset > 0)) {
+      delete root.dataset[name];
+      continue;
+    }
+    root.dataset[name] = (
+      clearances.find(({ pixels }) => pixels >= inset) ?? clearances[2]
+    ).token;
+  }
+}
+
+/**
+ * Follows the host's theme (Paper for light, Night for dark), its frame,
+ * and what it says of the reader: their zone, for evenings' times on their
+ * own clocks, whether they point with a finger, and what the device covers.
+ * A host says only what changed, so each is applied only when said.
+ */
 function applyContext(context: HostContext | undefined): void {
   if (context?.theme === "light" || context?.theme === "dark") {
     root.dataset["theme"] = context.theme;
+  }
+  if (typeof context?.timeZone === "string") {
+    setReaderZone(context.timeZone);
+    retellYourTimes(document);
+  }
+  if (typeof context?.deviceCapabilities?.touch === "boolean") {
+    root.toggleAttribute("data-touch", context.deviceCapabilities.touch);
+  }
+  if (context?.safeAreaInsets !== undefined) {
+    clearSafeArea(context.safeAreaInsets);
   }
   // A frame of fixed height scrolls inside; otherwise the view sizes the frame.
   if (context?.containerDimensions !== undefined) {

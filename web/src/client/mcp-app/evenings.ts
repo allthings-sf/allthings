@@ -3,7 +3,7 @@ import { displayName, topicOf } from "allthings-core/src/lockup.ts";
 import { neighborhoodOf } from "allthings-core/src/places.ts";
 import { isPlaceholderTagline } from "allthings-core/src/tagline.ts";
 import { type Child, cursor, h, link, spoken } from "./dom.ts";
-import { count, day, simpleDate, timeRange } from "./format.ts";
+import { count, day, simpleDate, timeRange, yourTime } from "./format.ts";
 
 /**
  * What every view says of an evening, as the site's lists say it
@@ -37,6 +37,39 @@ export function eveningName(
 export const neighborhood = (event: Pick<EventSummary, "venue">) =>
   neighborhoodOf([event.venue?.address ?? null, event.venue?.name ?? null]);
 
+/**
+ * When the evening is on the reader's own clocks, beside San Francisco's,
+ * for a reader who keeps another zone's; hidden for one who keeps San
+ * Francisco's. It names its times, so it can say them again when the host
+ * says the reader's zone has changed (retellYourTimes).
+ */
+export function yourTimeOf(
+  event: Pick<EventSummary, "startsAt" | "endsAt">,
+): HTMLElement {
+  const line = h("span", {
+    class: "your-time",
+    "data-starts": event.startsAt,
+    "data-ends": event.endsAt,
+  });
+  tellYourTime(line);
+  return line;
+}
+
+function tellYourTime(line: HTMLElement): void {
+  const { starts, ends } = line.dataset;
+  const theirs =
+    starts === undefined || ends === undefined ? null : yourTime(starts, ends);
+  line.hidden = theirs === null;
+  line.textContent = theirs === null ? "" : `${theirs}, your time`;
+}
+
+/** Says every evening's time again on the reader's clocks, as they are now. */
+export function retellYourTimes(root: ParentNode): void {
+  for (const line of root.querySelectorAll<HTMLElement>(".your-time")) {
+    tellYourTime(line);
+  }
+}
+
 /** "Live now", for an evening under way: said once, beside its date. */
 export const liveMark = (): HTMLElement =>
   h("span", { class: "live at-type-meta" }, "Live now");
@@ -62,6 +95,7 @@ export function eveningWhen(event: EventSummary): HTMLElement {
       { class: "evening-time" },
       timeRange(event.startsAt, event.endsAt),
     ),
+    yourTimeOf(event),
     event.status === "live" ? liveMark() : null,
   );
 }

@@ -1,7 +1,7 @@
 import type { Event, PersonLinks } from "allthings-core/src/contract.ts";
 import { isPlaceholderTagline } from "allthings-core/src/tagline.ts";
 import { h, link, spoken } from "./dom.ts";
-import { eveningName, liveMark, neighborhood } from "./evenings.ts";
+import { eveningName, liveMark, neighborhood, yourTimeOf } from "./evenings.ts";
 import { fullDate, timeRange } from "./format.ts";
 
 /**
@@ -230,6 +230,7 @@ export function eveningView(
           { class: "evening-time" },
           timeRange(event.startsAt, event.endsAt),
         ),
+        event.status === "past" ? null : yourTimeOf(event),
         event.status === "live" ? liveMark() : null,
       ),
       h(
