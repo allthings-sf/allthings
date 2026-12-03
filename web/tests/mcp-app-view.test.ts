@@ -634,6 +634,32 @@ describe("while allthings answers", () => {
   );
 
   test(
+    "keeps the head the arguments said so far when the call is cancelled before they're whole",
+    async () => {
+      const view = await mount("list_events");
+      try {
+        const { document } = view.window;
+        await view.bridge.sendToolInputPartial({ arguments: { when: "past" } });
+        await until(
+          () => text(document.querySelector("h1")) === "Recently",
+          "the head the arguments say",
+        );
+        await view.bridge.sendToolCancelled({});
+        await until(
+          () => document.querySelector("[role=alert]") !== null,
+          "the cancellation",
+        );
+        expect(text(document.querySelector("h1"))).toBe("Recently");
+        expect(document.querySelector(".sketch")).toBeNull();
+        expect(await view.axe()).toEqual([]);
+      } finally {
+        view.window.close();
+      }
+    },
+    slow,
+  );
+
+  test(
     "says a cancelled call without a reason the host didn't give",
     async () => {
       const view = await mount("get_event");

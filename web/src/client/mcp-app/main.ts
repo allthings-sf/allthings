@@ -661,7 +661,11 @@ async function start(): Promise<void> {
     return;
   }
   const bridge = connect();
+  // The arguments whole, which the answer is drawn with.
   let input: Record<string, unknown> = {};
+  // The latest arguments the host has sent, whole or still being written:
+  // a cancelled call keeps the head they say.
+  let latest: Record<string, unknown> = {};
   // Whether the call has ended, answered or cancelled: input after it is old.
   let ended = false;
   // What the sketch says, so arguments that change nothing it shows
@@ -685,12 +689,15 @@ async function start(): Promise<void> {
   // Handlers first: the host sends the tool's input as soon as it has answered.
   bridge.on("ui/notifications/tool-input-partial", (params) => {
     const args = argumentsOf(params);
-    if (args !== undefined) sketch(args, false);
+    if (args === undefined || ended) return;
+    latest = args;
+    sketch(args, false);
   });
   bridge.on("ui/notifications/tool-input", (params) => {
     const args = argumentsOf(params);
-    if (args === undefined) return;
+    if (args === undefined || ended) return;
     input = args;
+    latest = args;
     sketch(args, true);
   });
   bridge.on("ui/notifications/tool-result", (params) => {
@@ -700,7 +707,7 @@ async function start(): Promise<void> {
   bridge.on("ui/notifications/tool-cancelled", (params) => {
     if (ended) return;
     ended = true;
-    void show(stoppedOf(view, input, params["reason"]));
+    void show(stoppedOf(view, latest, params["reason"]));
   });
   bridge.on("ui/notifications/host-context-changed", (params) =>
     applyContext(params),
