@@ -1,12 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import type * as aisearch from "@distilled.cloud/cloudflare/aisearch";
+import * as Alchemy from "alchemy";
+import * as Effect from "effect/Effect";
 import {
+  SEARCH_INDEX_ID,
   SEARCH_INSTANCE,
   SEARCH_NAMESPACE,
   SEARCH_SETTINGS,
   drifted,
+  makeSearch,
   notBuiltIn,
 } from "../src/search.ts";
+import { Pages } from "../src/web.ts";
 
 /** An instance as Cloudflare reads it back: built-in storage, set as the stack says. */
 const observed = (
@@ -106,5 +111,34 @@ describe("the site's search index", () => {
     expect(
       notBuiltIn(observed({ type: "r2", source: "bucket" })),
     ).toBeDefined();
+  });
+});
+
+describe("prod's stack", () => {
+  test("keeps the page store apart from the search index", async () => {
+    // What Alchemy keeps of a stack as it is declared: each resource by its id.
+    const stack = {
+      name: "allthings",
+      stage: "prod",
+      resources: {} as Record<string, { readonly Type: string }>,
+      bindings: {},
+      actions: {},
+    };
+    // Prod declares its search before the Web Worker takes the page store
+    // (alchemy.run.ts), so an id they shared would make PAGES the index.
+    // Only its type leaves the Effect: a resource answers every property,
+    // `then` too, so a promise of one never settles.
+    const declared = Effect.gen(function* () {
+      yield* makeSearch;
+      return (yield* Pages).Type;
+    }).pipe(Effect.provideService(Alchemy.Stack, stack as never));
+    // Declaring asks no provider of its own: they run at plan and deploy.
+    const pagesType = await Effect.runPromise(
+      declared as Effect.Effect<string>,
+    );
+    expect(pagesType).toBe("Cloudflare.KV.Namespace");
+    expect(stack.resources[SEARCH_INDEX_ID]?.Type).toBe(
+      "Allthings.Cloudflare.SearchIndex",
+    );
   });
 });

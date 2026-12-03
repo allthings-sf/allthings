@@ -1,4 +1,5 @@
 import * as aisearch from "@distilled.cloud/cloudflare/aisearch";
+import { renamedFrom } from "alchemy";
 import * as Cloudflare from "alchemy/Cloudflare";
 import * as Provider from "alchemy/Provider";
 import { Resource } from "alchemy/Resource";
@@ -222,15 +223,27 @@ export const searchNamespace = Cloudflare.AI.SearchNamespace("Search", {
 });
 
 /**
+ * The index's logical id in the stack. Alchemy registers a resource by its
+ * id alone, and a second declaration of an id already taken gets the first
+ * resource back, whatever its type. So it must be no other resource's id:
+ * as "Pages" it took the page store's (web.ts's `Pages`), which prod's Web
+ * Worker then bound as `PAGES`, leaving the Worker no page store and the
+ * writers no answer (the Nov 27 deploy of #519).
+ */
+export const SEARCH_INDEX_ID = "SearchIndex";
+
+/**
  * Prod's search: the namespace, and the index in it, which it orders after
- * the namespace on deploy and before it on destroy.
+ * the namespace on deploy and before it on destroy. The index's state was
+ * kept under "Pages" by that deploy, so `renamedFrom` moves it to its own
+ * id, the index carried over as it is, and the page store is made anew.
  */
 export const makeSearch = Effect.gen(function* () {
   const namespace = yield* searchNamespace;
-  const index = yield* SearchIndex("Pages", {
+  const index = yield* SearchIndex(SEARCH_INDEX_ID, {
     namespace: namespace.name,
     instanceId: SEARCH_INSTANCE,
     settings: SEARCH_SETTINGS,
-  });
+  }).pipe(renamedFrom("Pages"));
   return { namespace, instance: index.instanceId };
 });
