@@ -476,7 +476,7 @@ describe("while allthings answers", () => {
           () => text(document.querySelector("h1")) === "Recently",
           "the head the arguments say",
         );
-        expect(status()).toBe("Asking allthings for recently_");
+        expect(status()).toBe("Asking allthings for recent evenings_");
         // The rules are hidden from assistive technology; the status is not.
         expect(
           all(view.window, ".sketch-bar").every(
@@ -513,6 +513,9 @@ describe("while allthings answers", () => {
         await until(
           () => text(document.querySelector("h1")) === "Coming up",
           "coming up",
+        );
+        expect(text(document.querySelector(".sketch [role=status]"))).toBe(
+          "Asking allthings for evenings coming up_",
         );
       } finally {
         view.window.close();

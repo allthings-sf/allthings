@@ -112,6 +112,13 @@ const yearOf = (args: Record<string, unknown>): number | null => {
   return typeof year === "number" && Number.isInteger(year) ? year : null;
 };
 
+/** Which evenings a list asks for, as the status says it. */
+const askedFor: Readonly<Record<Selection, string>> = {
+  upcoming: "evenings coming up",
+  past: "recent evenings",
+  all: "every evening",
+};
+
 /** What each view's head says from the arguments, and what it asks for. */
 function headOf(
   view: string | undefined,
@@ -124,7 +131,7 @@ function headOf(
       ? { title: null, asking: "Asking allthings for evenings" }
       : {
           title: listTitles[when],
-          asking: `Asking allthings for ${listTitles[when].toLowerCase()}`,
+          asking: `Asking allthings for ${askedFor[when]}`,
         };
   }
   if (view === "event") {

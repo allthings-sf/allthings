@@ -205,6 +205,15 @@ a:hover {
   animation-delay: 560ms;
 }
 
+/* A year's statement sets its two lines a line each. */
+.statement .sketch-bar {
+  display: block;
+}
+
+.statement .sketch-bar + .sketch-bar {
+  margin-top: var(--at-space-2);
+}
+
 /* A chip's and a search box's height, as the controls they stand for. */
 .sketch-chips {
   display: flex;
