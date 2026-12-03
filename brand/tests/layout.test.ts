@@ -382,11 +382,11 @@ describe("reading sizes, at the accessibility framework's excellent bar", () => 
     }
   });
 
-  test("set body at 25px and meta at 20px on a 1x display, and keep the scale's order", () => {
+  test("set body at 23.9px and meta at 19.5px on a 1x display, and keep the scale's order", () => {
     const on = (name: string) =>
       sizeOn(role(name).size, role(name).fluid, displays.ultrawide1x) ?? 0;
-    expect(on("body")).toBe(25);
-    expect(on("meta")).toBe(20);
+    expect(on("body")).toBe(23.9);
+    expect(on("meta")).toBe(19.5);
     expect(on("listName")).toBeGreaterThan(on("meta"));
     expect(on("lead")).toBeGreaterThan(on("body"));
     expect(on("label")).toBeGreaterThan(on("lead"));
@@ -394,23 +394,43 @@ describe("reading sizes, at the accessibility framework's excellent bar", () => 
     expect(on("eventLockup")).toBe(
       sizeAt(role("eventLockup").size, role("eventLockup").fluid, 2515) ?? -1,
     );
-    expect(factor).toBeCloseTo(25 / 22, 3);
+    expect(factor).toBe(1.0869);
   });
 
-  test("never render text smaller as a reader zooms in from a native-1x display", () => {
+  test("never render body smaller from one zoom step to the next, on any display", () => {
+    // Browsers' page zoom moves in these steps, in percent.
+    const steps = {
+      chrome: [25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400, 500],
+      safari: [50, 75, 85, 100, 115, 125, 150, 175, 200, 250, 300, 400, 500],
+      firefox: [30, 50, 67, 80, 90, 100, 110, 120, 133, 150, 170, 200, 240, 300, 500],
+    };
+    // Native device pixel ratios: a 1x monitor, the 125% and 150% scales of
+    // Windows, and 2x to 3x laptops, tablets and phones.
+    const natives = [1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 3];
     const body = role("body");
-    const device = (zoom: number) =>
-      (sizeOn(body.size, body.fluid, { ...displays.ultrawide1x, dpr: zoom }) ??
-        0) * zoom;
-    const start = device(1);
-    for (let zoom = 1; zoom <= 5; zoom += 0.01) {
-      // Past the cutoff, text is 22px a CSS pixel, but a CSS pixel is
-      // `zoom` device pixels: never fewer than where the reader started.
-      expect(device(zoom)).toBeGreaterThanOrEqual(start);
+    // The size on the screen in device pixels: CSS px x the device pixel ratio.
+    const onScreen = (native: number, percent: number) => {
+      const dpr = native * (percent / 100);
+      return (
+        (sizeOn(body.size, body.fluid, { ...displays.ultrawide1x, dpr }) ?? 0) *
+        dpr
+      );
+    };
+    const drops: unknown[] = [];
+    for (const [browser, list] of Object.entries(steps)) {
+      for (const native of natives) {
+        list.slice(1).forEach((to, index) => {
+          const from = list[index] ?? 0;
+          if (onScreen(native, to) < onScreen(native, from)) {
+            drops.push([browser, native, from, to]);
+          }
+        });
+      }
     }
-    // The drop at the cutoff, from 149% to 150%, stays above the start.
-    expect(device(1.5)).toBeLessThan(device(1.49));
-    expect(device(1.5)).toBeGreaterThan(start);
+    expect(drops).toEqual([]);
+    // Held by the enlargement being under the closest two steps' ratio.
+    expect(factor).toBeLessThan(125 / 115);
+    expect(factor).toBeLessThan(120 / 110);
   });
 
   test("write the 1x sizes in one media query on :root, by resolution alone", () => {
@@ -419,10 +439,10 @@ describe("reading sizes, at the accessibility framework's excellent bar", () => 
     const block = css.slice(css.indexOf(query));
     expect(block).toStartWith(`${query}\n  :root {\n`);
     for (const line of [
-      "--at-type-body-size: 25px;",
-      "--at-type-meta-size: 20px;",
-      "--at-type-list-name-size: 24px;",
-      "--at-size-date-column: 150px;",
+      "--at-type-body-size: 23.9px;",
+      "--at-type-meta-size: 19.5px;",
+      "--at-type-list-name-size: 22.8px;",
+      "--at-size-date-column: 143.4px;",
     ]) {
       expect(block.slice(0, block.indexOf("\n}\n"))).toContain(line);
     }

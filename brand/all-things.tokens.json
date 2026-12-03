@@ -961,7 +961,7 @@
     "dev.allthings": {
       "gridColumns": 12,
       "ledgerColumns": 3,
-      "desktop1x": 1.1364,
+      "desktop1x": 1.0869,
       "contrast": [
         {
           "text": "{color.ink}",

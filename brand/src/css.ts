@@ -62,26 +62,27 @@ export function length({ px, fluid }: Pick<Dimension, "px" | "fluid">): string {
  * screen it catches that needed less still gets enough.
  *
  * `resolution` includes page zoom, so on a native-1x display this stops
- * matching at 150% zoom and body goes from 25px back to 22px. No query can
- * avoid that: a text size that never drops where a media query's cutoff is
- * would have to be the same on both sides of it, which is no cutoff. What
- * holds is that the rendered size never falls below where the reader
- * started: at 150% body is 22 x 1.5 = 33 device pixels, above the 25 it was
- * at 100%, and it only grows with zoom from there. The layout tests check
- * every zoom step.
+ * matching at about 150% zoom, and text steps back to its own size. The
+ * enlargement is small enough that it never shows: browsers' zoom moves in
+ * steps, the closest two (Safari's 115 to 125%, Firefox's 110 to 120%) a
+ * factor of 1.087 apart, and `desktop1x` is held under that. So at any pair
+ * of consecutive zoom steps, on any display, text on the screen (its CSS
+ * size x the device pixel ratio) never gets smaller as zoom grows. The
+ * layout tests check every pair.
  */
 export const desktop1x = "(max-resolution: 1.49dppx)";
 
 /**
- * A length `factor` larger: its size and floor to the whole pixel, its
- * share of the screen or container to the hundredth.
+ * A length `factor` larger: its size and floor to a tenth of a pixel, always
+ * rounded down so it is never past `factor`, its share of the screen or
+ * container to the hundredth.
  */
 export function scaled(
   { px, fluid }: Pick<Dimension, "px" | "fluid">,
   factor: number,
 ): Pick<Dimension, "px" | "fluid"> {
   const share = (value: number) => Math.round(value * factor * 100) / 100;
-  const whole = (value: number) => Math.round(value * factor);
+  const whole = (value: number) => Math.floor(value * factor * 10) / 10;
   if (fluid === undefined) return { px: whole(px), fluid };
   if ("container" in fluid) {
     return { px: whole(px), fluid: { container: share(fluid.container) } };
