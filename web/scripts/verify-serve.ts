@@ -48,19 +48,47 @@ const Stack = Alchemy.Stack(
 const options = { providers: Cloudflare.providers(), dev: true };
 const scope = Scope.makeUnsafe("sequential");
 const sidecar = Core.makeSidecarHandle(options);
-const { url } = await Core.run(
-  Core.makeDeploy(options, scope)(Stack),
-  options,
-  scope,
-  sidecar,
-);
-console.log(`allthings: serving ${url}`);
 
-const stop = async () => {
-  await Effect.runPromise(Scope.close(scope, Exit.void));
-  if (sidecar !== undefined) await Effect.runPromise(sidecar.close);
-  await database.stop();
-  process.exit(0);
+const release = async (step: () => Promise<unknown>): Promise<boolean> => {
+  try {
+    await step();
+    return true;
+  } catch (error) {
+    console.error(error);
+    return false;
+  }
 };
-process.on("SIGINT", () => void stop());
-process.on("SIGTERM", () => void stop());
+
+let stopping: Promise<never> | undefined;
+
+/**
+ * Releases the Worker, the local runtime and the database, each even when
+ * one before it fails, once however many signals arrive, then exits: with
+ * `code`, or 1 if a release failed.
+ */
+const stop = (code: number): Promise<never> =>
+  (stopping ??= (async () => {
+    const released = [
+      await release(() => Effect.runPromise(Scope.close(scope, Exit.void))),
+      await release(async () => {
+        if (sidecar !== undefined) await Effect.runPromise(sidecar.close);
+      }),
+      await release(() => database.stop()),
+    ];
+    process.exit(released.every(Boolean) ? code : 1);
+  })());
+process.on("SIGINT", () => void stop(0));
+process.on("SIGTERM", () => void stop(0));
+
+try {
+  const { url } = await Core.run(
+    Core.makeDeploy(options, scope)(Stack),
+    options,
+    scope,
+    sidecar,
+  );
+  console.log(`allthings: serving ${url}`);
+} catch (error) {
+  console.error(error);
+  await stop(1);
+}
