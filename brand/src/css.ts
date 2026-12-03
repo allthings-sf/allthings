@@ -53,6 +53,54 @@ export function length({ px, fluid }: Pick<Dimension, "px" | "fluid">): string {
 }
 
 /**
+ * A display at 1x: a device pixel ratio under 1.5, where a CSS pixel is a
+ * whole device pixel and physically small on today's desktop monitors, so
+ * text needs more of them to look as big as it does at the reference pixel
+ * or on a 2x laptop. There text people read (below the display size) and
+ * every length that holds it is the tokens' `desktop1x` larger. It only
+ * ever enlarges, so it asks nothing about the window or the pointer: a
+ * screen it catches that needed less still gets enough.
+ *
+ * `resolution` includes page zoom, so on a native-1x display this stops
+ * matching at about 150% zoom, and text steps back to its own size. The
+ * enlargement is small enough that it never shows: browsers' zoom moves in
+ * steps, the closest two (Safari's 115 to 125%, Firefox's 110 to 120%) a
+ * factor of 1.087 apart, and `desktop1x` is held under that. So at any pair
+ * of consecutive zoom steps, on any display, text on the screen (its CSS
+ * size x the device pixel ratio) never gets smaller as zoom grows. The
+ * layout tests check every pair.
+ */
+export const desktop1x = "(max-resolution: 1.49dppx)";
+
+/**
+ * A length `factor` larger: its size and floor to a tenth of a pixel, always
+ * rounded down so it is never past `factor`. Its share of the screen or
+ * container stays as it is: a share of the window is the same device pixels
+ * at any zoom, so growing it would step down at the 1x cutoff with nothing
+ * from zoom to offset it. With the share fixed, a fluid length's floor and
+ * ceiling grow and the middle doesn't, and (zoom x length) never falls as
+ * zoom grows, cutoff included.
+ */
+export function scaled(
+  { px, fluid }: Pick<Dimension, "px" | "fluid">,
+  factor: number,
+): Pick<Dimension, "px" | "fluid"> {
+  const whole = (value: number) => Math.floor(value * factor * 10) / 10;
+  if (fluid === undefined || "container" in fluid) {
+    return { px: whole(px), fluid };
+  }
+  return {
+    px: whole(px),
+    fluid: {
+      ...(fluid.min === undefined
+        ? {}
+        : { min: { value: whole(fluid.min.value), unit: "px" as const } }),
+      viewport: fluid.viewport,
+    },
+  };
+}
+
+/**
  * The media condition that holds below a breakpoint `px` wide. Written as
  * `max-width` a fiftieth of a pixel short of it rather than as `width <`,
  * which Bun's minifier lowers to a `max-width` that can round up to the
@@ -150,6 +198,50 @@ export function themeCss(file: TokenFile, textures: Textures = {}): string {
     ),
     `--at-cursor-blink: ${file.motion.cursorBlink.$value.value}ms;`,
   ]);
+  // What grows on a 1x desktop display: the text people read, and the
+  // lengths that hold it. Headlines and marks, from the display size up, are
+  // far past any reading bar already and sized to fit the grid, which
+  // doesn't grow, so they stay.
+  const factor = extension.desktop1x;
+  const display = dimensions(file, "fontSize").find(
+    (token) => token.name === "display",
+  )?.px;
+  // Without a display size nothing is known to be past the reading bars, so
+  // nothing grows: a token file that only declares breakpoints still builds.
+  const larger =
+    display === undefined
+      ? []
+      : [
+          ...typeRoles(file)
+            .filter((role) => role.size < display)
+            .map(
+              (role) =>
+                `--at-type-${kebab(role.name)}-size: ${length(scaled({ px: role.size, fluid: role.fluid }, factor))};`,
+            ),
+          ...dimensionGroups.flatMap((group) =>
+            dimensions(file, group)
+              .filter((token) =>
+                group === "fontSize" ? token.px < display : token.withType,
+              )
+              .map(
+                (token) =>
+                  `--at-${kebab(group)}-${kebab(token.name)}: ${length(scaled(token, factor))};`,
+              ),
+          ),
+        ];
+  const onDesktop1x =
+    larger.length === 0
+      ? []
+      : [
+          [
+            `@media ${desktop1x} {`,
+            block(":root", larger)
+              .split("\n")
+              .map((line) => `  ${line}`)
+              .join("\n"),
+            "}",
+          ].join("\n"),
+        ];
   // Media queries can't read custom properties, so breakpoints are custom
   // media queries, which the build expands (expandCustomMedia).
   const breakpoints = dimensions(file, "breakpoint").map(
@@ -208,6 +300,7 @@ export function themeCss(file: TokenFile, textures: Textures = {}): string {
     [
       breakpoints.join("\n"),
       root,
+      ...onDesktop1x,
       ...themes,
       ...type,
       ...swatches,
