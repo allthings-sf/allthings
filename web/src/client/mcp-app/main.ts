@@ -19,9 +19,10 @@ import {
   eveningsView,
   isSelection,
   listTitles,
+  retellYourTimes,
   type Selection,
 } from "./evenings.ts";
-import { fullDate } from "./format.ts";
+import { fullDate, setReaderZone } from "./format.ts";
 import { type CallTool, type Host, hostOf, type ToolResult } from "./host.ts";
 import { swap } from "./motion.ts";
 import { peopleView } from "./people.ts";
@@ -65,6 +66,9 @@ async function show(
   if (app !== null && !app.contains(stage)) {
     app.replaceChildren(...(masthead === null ? [] : [masthead]), stage);
   }
+  // A view kept for Back was away when the reader last moved: before it
+  // comes back, it says their time in the zone they keep now.
+  retellYourTimes(content);
   if (direction === "none") stage.replaceChildren(content);
   else await swap(stage, content, direction);
 }
@@ -111,17 +115,68 @@ const errorOf = (result: ToolResult): string =>
   result.content?.find((part) => part.type === "text")?.text ??
   "allthings couldn't answer that just now.";
 
-/** Follows the host's theme (Paper for light, Night for dark) and frame. */
+/**
+ * The spacing tokens an edge the device covers is cleared by (mcp-app.css,
+ * html[data-safe-*]): the least that clears it, or the largest.
+ */
+const clearances = [
+  { token: "4", pixels: 16 },
+  { token: "8", pixels: 32 },
+  { token: "12", pixels: 48 },
+] as const;
+
+/** Each edge, by the data attribute that clears it. */
+const edges = {
+  top: "safeTop",
+  right: "safeRight",
+  bottom: "safeBottom",
+  left: "safeLeft",
+} as const;
+
+/** The value when it's an object, as a host's context says its parts. */
+const objectOf = (value: unknown): Record<string, unknown> | undefined =>
+  value !== null && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+
+/** Clears each edge of the frame the device covers (a notch, a home bar). */
+function clearSafeArea(insets: Record<string, unknown>) {
+  for (const [side, name] of Object.entries(edges)) {
+    const inset = insets[side];
+    if (typeof inset !== "number" || !(inset > 0)) {
+      delete root.dataset[name];
+      continue;
+    }
+    root.dataset[name] = (
+      clearances.find(({ pixels }) => pixels >= inset) ?? clearances[2]
+    ).token;
+  }
+}
+
+/**
+ * Follows the host's theme (Paper for light, Night for dark), its frame,
+ * and what it says of the reader: their zone, for evenings' times on their
+ * own clocks, whether they point with a finger, and what the device covers.
+ * A host says only what changed, so each is applied only when said, and
+ * a part said in a shape the spec doesn't give is passed over, so the rest
+ * of the change, or the handshake, still applies.
+ */
 function applyContext(context: HostContext | undefined): void {
   if (context?.theme === "light" || context?.theme === "dark") {
     root.dataset["theme"] = context.theme;
   }
+  if (typeof context?.timeZone === "string") {
+    setReaderZone(context.timeZone);
+    retellYourTimes(document);
+  }
+  const touch = objectOf(context?.deviceCapabilities)?.["touch"];
+  if (typeof touch === "boolean") root.toggleAttribute("data-touch", touch);
+  const insets = objectOf(context?.safeAreaInsets);
+  if (insets !== undefined) clearSafeArea(insets);
   // A frame of fixed height scrolls inside; otherwise the view sizes the frame.
-  if (context?.containerDimensions !== undefined) {
-    root.classList.toggle(
-      "fixed-height",
-      typeof context.containerDimensions.height === "number",
-    );
+  const frame = objectOf(context?.containerDimensions);
+  if (frame !== undefined) {
+    root.classList.toggle("fixed-height", typeof frame["height"] === "number");
   }
   if (typeof context?.displayMode === "string") {
     root.dataset["mode"] = context.displayMode;

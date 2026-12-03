@@ -235,8 +235,20 @@ async function mount(
     refuseLinks = false,
     offers = {},
     transitions = false,
+    context = {},
   }: {
     readonly refuseLinks?: boolean;
+    /** What else the host says of the reader as it frames the view. */
+    readonly context?: {
+      readonly timeZone?: string;
+      readonly deviceCapabilities?: { touch?: boolean; hover?: boolean };
+      readonly safeAreaInsets?: {
+        top: number;
+        right: number;
+        bottom: number;
+        left: number;
+      };
+    };
     /**
      * Whether the window has view transitions, which, as a browser runs
      * them, update the page only a moment after they're started.
@@ -348,6 +360,7 @@ async function mount(
         displayMode: "inline",
         availableDisplayModes:
           offers.fullscreen === true ? ["inline", "fullscreen"] : ["inline"],
+        ...context,
       },
     },
   );
@@ -445,6 +458,181 @@ describe("the handshake", () => {
         await until(() => root.dataset["theme"] === "light", "the light theme");
         // It tells the host how tall it is, so the host sizes its frame.
         await until(() => view.sizes.length > 0, "a size");
+      } finally {
+        view.window.close();
+      }
+    },
+    slow,
+  );
+});
+
+describe("the reader's host", () => {
+  test(
+    "says when an evening ahead is on the reader's clocks, in their zone",
+    async () => {
+      const ahead = { ...effectNight, status: "upcoming" as const };
+      const view = await mount("get_event", undefined, {
+        context: { timeZone: "America/New_York" },
+      });
+      try {
+        await view.bridge.sendToolInput({ arguments: { slug: ahead.slug } });
+        await view.bridge.sendToolResult(result(ahead));
+        const { document } = view.window;
+        await until(
+          () => document.querySelector(".your-time") !== null,
+          "the reader's time",
+        );
+        const line = () => document.querySelector(".your-time");
+        expect(text(line())).toBe("8:30–11:30 PM EDT, your time");
+        expect(line()?.hidden).toBe(false);
+        // A host says when the reader moves, and the line follows them.
+        view.bridge.setHostContext({ timeZone: "Asia/Tokyo" });
+        await until(() => text(line()).startsWith("Thu"), "Tokyo's time");
+        expect(text(line())).toBe(
+          "Thu Oct 1, 9:30 AM–12:30 PM GMT+9, your time",
+        );
+        // On San Francisco's clocks, the evening's own time says it all.
+        view.bridge.setHostContext({ timeZone: "America/Los_Angeles" });
+        await until(() => line()?.hidden === true, "no second time");
+        expect(text(line())).toBe("");
+        expect(await view.axe()).toEqual([]);
+      } finally {
+        view.window.close();
+      }
+    },
+    slow,
+  );
+
+  test(
+    "says it for each evening ahead in a list, and for none gone by",
+    async () => {
+      const ahead = summaries.map((summary, index) =>
+        index === 0 ? { ...summary, status: "upcoming" as const } : summary,
+      );
+      const view = await mount("list_events", undefined, {
+        context: { timeZone: "Europe/London" },
+      });
+      try {
+        await view.bridge.sendToolInput({ arguments: { when: "all" } });
+        await view.bridge.sendToolResult(result({ events: ahead }));
+        const { document } = view.window;
+        await until(
+          () => document.querySelector(".your-time") !== null,
+          "the reader's time",
+        );
+        expect(all(view.window, ".your-time").map(text)).toEqual([
+          "Thu Oct 1, 1:30–4:30 AM GMT+1, your time",
+        ]);
+      } finally {
+        view.window.close();
+      }
+    },
+    slow,
+  );
+
+  test(
+    "fits a reader's finger, and clears what their device covers",
+    async () => {
+      const view = await mount("list_events", undefined, {
+        context: {
+          deviceCapabilities: { touch: true, hover: false },
+          safeAreaInsets: { top: 0, right: 0, bottom: 34, left: 0 },
+        },
+      });
+      try {
+        const root = view.window.document.documentElement;
+        expect(root.getAttribute("data-touch")).toBe("");
+        expect(root.dataset["safeBottom"]).toBe("12");
+        expect(root.dataset["safeTop"]).toBeUndefined();
+        // Turned to a mouse and a notch, it follows what the host says.
+        view.bridge.setHostContext({
+          deviceCapabilities: { touch: false, hover: true },
+          safeAreaInsets: { top: 12, right: 0, bottom: 0, left: 0 },
+        });
+        await until(() => root.dataset["safeTop"] === "4", "the notch");
+        expect(root.getAttribute("data-touch")).toBeNull();
+        expect(root.dataset["safeBottom"]).toBeUndefined();
+      } finally {
+        view.window.close();
+      }
+    },
+    slow,
+  );
+
+  test(
+    "tells a list kept for Back the zone the reader moved to while it was away",
+    async () => {
+      const ahead = summaries.map((summary, index) =>
+        index === 0 ? { ...summary, status: "upcoming" as const } : summary,
+      );
+      const view = await mount(
+        "list_events",
+        (name) =>
+          name === "get_event"
+            ? result({ ...effectNight, status: "upcoming" as const })
+            : result({}),
+        { context: { timeZone: "Europe/London" } },
+      );
+      try {
+        await view.bridge.sendToolInput({ arguments: { when: "all" } });
+        await view.bridge.sendToolResult(result({ events: ahead }));
+        const { document } = view.window;
+        await until(
+          () => document.querySelector(".evening .your-time") !== null,
+          "the reader's time",
+        );
+        all(view.window, ".evening")[0]?.querySelectorAll("button")[0]?.click();
+        await until(
+          () => document.querySelector(".evening-page") !== null,
+          "the lineup",
+        );
+        // The reader moves while the lineup is open, and the list is away.
+        view.bridge.setHostContext({ timeZone: "Asia/Tokyo" });
+        await until(
+          () => text(document.querySelector(".your-time")).includes("GMT+9"),
+          "the lineup in Tokyo",
+        );
+        document.querySelector(".back")?.click();
+        await until(
+          () => document.querySelector(".evening .your-time") !== null,
+          "the list again",
+        );
+        expect(all(view.window, ".your-time").map(text)).toEqual([
+          "Thu Oct 1, 9:30 AM–12:30 PM GMT+9, your time",
+        ]);
+      } finally {
+        view.window.close();
+      }
+    },
+    slow,
+  );
+
+  test(
+    "keeps the handshake and the rest of a change when a host says one part wrong",
+    async () => {
+      // Shapes no host should send, as a broken one might.
+      const view = await mount("list_events", undefined, {
+        context: { safeAreaInsets: null } as never,
+      });
+      try {
+        await view.bridge.sendToolInput({ arguments: { when: "past" } });
+        await view.bridge.sendToolResult(result({ events: summaries }));
+        const { document } = view.window;
+        await until(
+          () => all(view.window, ".evening").length === summaries.length,
+          "the evenings",
+        );
+        const root = document.documentElement;
+        expect(root.dataset["safeTop"]).toBeUndefined();
+        view.bridge.setHostContext({
+          safeAreaInsets: null,
+          containerDimensions: null,
+          displayMode: "fullscreen",
+        } as never);
+        await until(
+          () => root.dataset["mode"] === "fullscreen",
+          "the rest of the change",
+        );
       } finally {
         view.window.close();
       }
