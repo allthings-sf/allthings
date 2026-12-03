@@ -39,6 +39,10 @@ Before any Pull Request please make sure to:
 
 > this is enforced in the CI
 
+### 🧪 Testing a pull request in a browser
+
+CodeRabbit Verify tests a pull request in a real browser when someone comments `@coderabbitai verify` on it. Its coding environment runs [scripts/verify/setup.sh](scripts/verify/setup.sh) once for its snapshot and [scripts/verify/start.sh](scripts/verify/start.sh) on each pull request, which serves the site on `http://127.0.0.1:8787` with [web/scripts/verify-serve.ts](web/scripts/verify-serve.ts): the Worker in workerd through Alchemy's local runtime, reading core's seeded test database, with no Cloudflare account and no secrets. Keep the environment free of secrets and tokens: it runs each pull request's own code, which needs none. The testers' brief is [scripts/verify/instructions.md](scripts/verify/instructions.md): change it in the pull request whose behavior it describes.
+
 ## License
 
 MIT, for the whole repository, the `allthings` CLI included: see [LICENSE](LICENSE).
