@@ -26,6 +26,7 @@ import { fullDate, setReaderZone } from "./format.ts";
 import { type CallTool, type Host, hostOf, type ToolResult } from "./host.ts";
 import { swap } from "./motion.ts";
 import { peopleView } from "./people.ts";
+import { sketchOf, stoppedOf } from "./sketch.ts";
 import { yearView } from "./year.ts";
 import { guideView } from "./guide.ts";
 
@@ -33,12 +34,14 @@ import { guideView } from "./guide.ts";
  * The allthings view, as an MCP App (web/src/mcp/views.ts serves it). The
  * document names its view on <html data-view>: one per tool it renders.
  * It waits for the host's handshake, then for the tool's input and
- * result, and draws what the result's structured content holds. What it
- * offers beyond that follows what the host offers (host.ts): it calls the
- * server's own tools for what the reader asks next (another selection of
- * evenings, an evening's lineup, another search), tells the agent what the
- * reader has open, asks the agent in the chat, saves calendar files, opens
- * full screen, and asks the host to open every link.
+ * result, and draws what the result's structured content holds. Until the
+ * result comes, it sketches the view from the input as the agent writes
+ * it (sketch.ts). What it offers beyond that follows what the host offers
+ * (host.ts): it calls the server's own tools for what the reader asks next
+ * (another selection of evenings, an evening's lineup, another search),
+ * tells the agent what the reader has open, asks the agent in the chat,
+ * saves calendar files, opens full screen, and asks the host to open every
+ * link.
  */
 
 const root = document.documentElement;
@@ -352,7 +355,8 @@ async function openEvening(
   backLabel?: string,
 ): Promise<void> {
   const change = nextChange();
-  await show(notice("Asking allthings for the lineup"));
+  // The lineup's shape while allthings answers, as the first call has.
+  await show(sketchOf("event", { slug }, true));
   let evening: ToolResult;
   try {
     evening = await callTool("get_event", { slug });
@@ -657,22 +661,53 @@ async function start(): Promise<void> {
     return;
   }
   const bridge = connect();
+  // The arguments whole, which the answer is drawn with.
   let input: Record<string, unknown> = {};
-  await show(notice("Asking allthings"));
-  // Handlers first: the host sends the tool's input as soon as it has answered.
-  bridge.on("ui/notifications/tool-input", (params) => {
+  // The latest arguments the host has sent, whole or still being written:
+  // a cancelled call keeps the head they say.
+  let latest: Record<string, unknown> = {};
+  // Whether the call has ended, answered or cancelled: input after it is old.
+  let ended = false;
+  // What the sketch says, so arguments that change nothing it shows
+  // don't draw it again.
+  let sketched: string | null = null;
+  const sketch = (args: Record<string, unknown>, whole: boolean) => {
+    if (ended) return;
+    const next = sketchOf(view, args, whole);
+    const says = next.textContent;
+    if (says === sketched) return;
+    sketched = says;
+    void show(next);
+  };
+  const argumentsOf = (params: Record<string, unknown>) => {
     const args = params["arguments"];
-    if (args !== null && typeof args === "object") {
-      input = args as Record<string, unknown>;
-    }
+    return args !== null && typeof args === "object" && !Array.isArray(args)
+      ? (args as Record<string, unknown>)
+      : undefined;
+  };
+  sketch({}, false);
+  // Handlers first: the host sends the tool's input as soon as it has answered.
+  bridge.on("ui/notifications/tool-input-partial", (params) => {
+    const args = argumentsOf(params);
+    if (args === undefined || ended) return;
+    latest = args;
+    sketch(args, false);
+  });
+  bridge.on("ui/notifications/tool-input", (params) => {
+    const args = argumentsOf(params);
+    if (args === undefined || ended) return;
+    input = args;
+    latest = args;
+    sketch(args, true);
   });
   bridge.on("ui/notifications/tool-result", (params) => {
+    ended = true;
     void render(params, input);
   });
-  bridge.on("ui/notifications/tool-cancelled", () => {
-    void show(
-      notice("The call was cancelled before allthings answered.", "alert"),
-    );
+  bridge.on("ui/notifications/tool-cancelled", (params) => {
+    if (ended) return;
+    ended = true;
+    void show(stoppedOf(view, latest, params["reason"]));
   });
   bridge.on("ui/notifications/host-context-changed", (params) =>
     applyContext(params),

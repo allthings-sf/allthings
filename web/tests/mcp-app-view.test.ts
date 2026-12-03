@@ -466,6 +466,221 @@ describe("the handshake", () => {
   );
 });
 
+describe("while allthings answers", () => {
+  test(
+    "sketches the list from the arguments as the agent writes them, then draws the answer in its place",
+    async () => {
+      const view = await mount("list_events");
+      try {
+        const { document } = view.window;
+        const status = () =>
+          text(document.querySelector(".sketch [role=status]"));
+        // Before any argument, the list's shape, asking for evenings.
+        await until(
+          () => document.querySelector(".sketch") !== null,
+          "a sketch",
+        );
+        expect(status()).toBe("Asking allthings for evenings_");
+        expect(all(view.window, ".sketch-row")).toHaveLength(5);
+        // An argument half written says nothing yet; written, it's the head.
+        await view.bridge.sendToolInputPartial({ arguments: { when: "pa" } });
+        await view.bridge.sendToolInputPartial({ arguments: { when: "past" } });
+        await until(
+          () => text(document.querySelector("h1")) === "Recently",
+          "the head the arguments say",
+        );
+        expect(status()).toBe("Asking allthings for recent evenings_");
+        // The rules are hidden from assistive technology; the status is not.
+        expect(
+          all(view.window, ".sketch-bar").every(
+            (bar) => bar.getAttribute("aria-hidden") === "true",
+          ),
+        ).toBe(true);
+        expect(await view.axe()).toEqual([]);
+        await view.bridge.sendToolInput({ arguments: { when: "past" } });
+        await view.bridge.sendToolResult(result({ events: summaries }));
+        await until(
+          () => all(view.window, ".evening").length === summaries.length,
+          "the evenings",
+        );
+        expect(document.querySelector(".sketch")).toBeNull();
+        // Input after the answer is old: the sketch doesn't come back.
+        await view.bridge.sendToolInputPartial({ arguments: { when: "all" } });
+        await Bun.sleep(50);
+        expect(document.querySelector(".sketch")).toBeNull();
+        expect(text(document.querySelector("h1"))).toBe("Recently");
+      } finally {
+        view.window.close();
+      }
+    },
+    slow,
+  );
+
+  test(
+    "takes the tool's default once the arguments are whole and name none",
+    async () => {
+      const view = await mount("list_events");
+      try {
+        const { document } = view.window;
+        await view.bridge.sendToolInput({ arguments: {} });
+        await until(
+          () => text(document.querySelector("h1")) === "Coming up",
+          "coming up",
+        );
+        expect(text(document.querySelector(".sketch [role=status]"))).toBe(
+          "Asking allthings for evenings coming up_",
+        );
+      } finally {
+        view.window.close();
+      }
+    },
+    slow,
+  );
+
+  test(
+    "sketches a year from the year the agent names",
+    async () => {
+      const view = await mount("get_year");
+      try {
+        const { document } = view.window;
+        await view.bridge.sendToolInputPartial({ arguments: { year: 2025 } });
+        await until(
+          () =>
+            text(document.querySelector(".sketch [role=status]")) ===
+            "Asking allthings for 2025 in evenings_",
+          "the year",
+        );
+        expect(text(document.querySelector("h1"))).toBe("2025 in evenings");
+        expect(await view.axe()).toEqual([]);
+      } finally {
+        view.window.close();
+      }
+    },
+    slow,
+  );
+
+  test(
+    "sketches a lineup while get_event answers, opened from the list",
+    async () => {
+      let answer: (() => void) | undefined;
+      const answered = new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      const view = await mount("list_events", async () => {
+        await answered;
+        return result(effectNight);
+      });
+      try {
+        const { document } = view.window;
+        await view.bridge.sendToolInput({ arguments: { when: "past" } });
+        await view.bridge.sendToolResult(result({ events: summaries }));
+        await until(
+          () => all(view.window, ".evening").length > 0,
+          "the evenings",
+        );
+        all(view.window, ".evening")[0]?.querySelectorAll("button")[0]?.click();
+        await until(
+          () => document.querySelector(".sketch .lockup") !== null,
+          "the lineup's sketch",
+        );
+        expect(text(document.querySelector(".sketch [role=status]"))).toBe(
+          "Asking allthings for the lineup_",
+        );
+        answer?.();
+        await until(
+          () => document.querySelector(".evening-page") !== null,
+          "the lineup",
+        );
+        expect(document.querySelector(".sketch")).toBeNull();
+      } finally {
+        view.window.close();
+      }
+    },
+    slow,
+  );
+
+  test(
+    "says the call was cancelled, under the head its arguments said, with the host's reason",
+    async () => {
+      const view = await mount("list_speakers");
+      try {
+        const { document } = view.window;
+        await view.bridge.sendToolInput({ arguments: { query: "Ada" } });
+        await until(
+          () =>
+            text(document.querySelector(".sketch [role=status]")) ===
+            "Looking for “Ada”_",
+          "the search",
+        );
+        await view.bridge.sendToolCancelled({ reason: "user action" });
+        await until(
+          () => document.querySelector("[role=alert]") !== null,
+          "the cancellation",
+        );
+        expect(text(document.querySelector("h1"))).toBe("On our stages");
+        expect(
+          all(view.window, "[role=alert] p").map((line) => text(line)),
+        ).toEqual([
+          "The call was cancelled before allthings answered.",
+          "The host said: user action",
+        ]);
+        expect(document.querySelector(".sketch")).toBeNull();
+        expect(await view.axe()).toEqual([]);
+      } finally {
+        view.window.close();
+      }
+    },
+    slow,
+  );
+
+  test(
+    "keeps the head the arguments said so far when the call is cancelled before they're whole",
+    async () => {
+      const view = await mount("list_events");
+      try {
+        const { document } = view.window;
+        await view.bridge.sendToolInputPartial({ arguments: { when: "past" } });
+        await until(
+          () => text(document.querySelector("h1")) === "Recently",
+          "the head the arguments say",
+        );
+        await view.bridge.sendToolCancelled({});
+        await until(
+          () => document.querySelector("[role=alert]") !== null,
+          "the cancellation",
+        );
+        expect(text(document.querySelector("h1"))).toBe("Recently");
+        expect(document.querySelector(".sketch")).toBeNull();
+        expect(await view.axe()).toEqual([]);
+      } finally {
+        view.window.close();
+      }
+    },
+    slow,
+  );
+
+  test(
+    "says a cancelled call without a reason the host didn't give",
+    async () => {
+      const view = await mount("get_event");
+      try {
+        const { document } = view.window;
+        await view.bridge.sendToolCancelled({});
+        await until(
+          () => document.querySelector("[role=alert]") !== null,
+          "the cancellation",
+        );
+        expect(text(document.querySelector("[role=alert]"))).toBe(
+          "The call was cancelled before allthings answered.",
+        );
+      } finally {
+        view.window.close();
+      }
+    },
+    slow,
+  );
+});
+
 describe("the reader's host", () => {
   test(
     "says when an evening ahead is on the reader's clocks, in their zone",
