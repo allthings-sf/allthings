@@ -3,6 +3,7 @@ import { displayName } from "allthings-core/src/lockup.ts";
 import { type Child, h, isWebUrl, link, spoken } from "./dom.ts";
 import { count, grouped, monthNames, monthOf, simpleDate } from "./format.ts";
 import { neighborhoodMap, type Tally } from "./map.ts";
+import { type Picture, photoImage } from "./pictures.ts";
 
 /**
  * get_year: a year of our evenings, looked back on, as its page on the site
@@ -18,6 +19,8 @@ export interface YearOptions {
   readonly switchYear?: (year: number) => void;
   /** Opens an evening's lineup in place, through get_event. */
   readonly open?: (slug: string, from: HTMLButtonElement) => void;
+  /** The photos as the site's variants, by original URL (pictures.ts). */
+  readonly pictures?: ReadonlyMap<string, Picture>;
 }
 
 /** "at/expo", or the name as written when it has no topic. */
@@ -127,7 +130,10 @@ function figures(year: Year): HTMLElement {
 }
 
 /** The year's photos, each leading to its evening. */
-function photos(year: Year): HTMLElement | null {
+function photos(
+  year: Year,
+  pictures: ReadonlyMap<string, Picture>,
+): HTMLElement | null {
   const shown = year.evenings.flatMap((evening) =>
     evening.photo === null || !isWebUrl(evening.photo.url)
       ? []
@@ -138,13 +144,7 @@ function photos(year: Year): HTMLElement | null {
     "ul",
     { class: "photos", "aria-label": `Photos of ${year.year}` },
     shown.slice(0, 6).map(({ evening, photo }) => {
-      const image = h("img", { class: "photo-image" });
-      image.src = photo.url;
-      image.alt = photo.alt;
-      image.width = photo.width;
-      image.height = photo.height;
-      image.setAttribute("loading", "lazy");
-      image.setAttribute("decoding", "async");
+      const image = photoImage(photo, pictures, "photo-image");
       return h(
         "li",
         { class: "photo" },
@@ -320,7 +320,7 @@ function everyEvening(year: Year, open: YearOptions["open"]): HTMLElement {
 
 export function yearView(
   year: Year,
-  { switchYear, open }: YearOptions,
+  { switchYear, open, pictures = new Map() }: YearOptions,
 ): HTMLElement {
   const { lead, after } = statement(year);
   return h(
@@ -351,7 +351,7 @@ export function yearView(
           : { role: "tabpanel", "aria-labelledby": `year-${year.year}` }),
       },
       figures(year),
-      photos(year),
+      photos(year, pictures),
       months(year),
       where(year),
       everyEvening(year, open),

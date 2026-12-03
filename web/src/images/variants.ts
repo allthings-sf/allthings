@@ -193,3 +193,85 @@ export function sourceOf(photo: Rows.Photo): Source | undefined {
   const key = decoded.join("/");
   return isKey(key) ? { key, version: photo.version } : undefined;
 }
+
+/** The formats a <picture> offers as its <source>s, best first; JPEG is its <img>'s own. */
+export const sourceFormats = [
+  "avif",
+  "webp",
+] as const satisfies ReadonlyArray<Format>;
+
+/** A width variant and the width it comes out at. */
+interface Candidate {
+  readonly width: Width;
+  readonly actual: number;
+}
+
+/**
+ * The widths a photo `width` pixels wide is offered at: those it has, since
+ * a variant is never enlarged, up to `widest`. A photo narrower than every
+ * width comes once, at its own width.
+ */
+function candidates(
+  width: number,
+  widest: Width = widths[widths.length - 1] ?? widths[0],
+): ReadonlyArray<Candidate> {
+  const fitting = widths.filter(
+    (candidate) => candidate <= width && candidate <= widest,
+  );
+  return fitting.length === 0
+    ? [{ width: widths[0], actual: width }]
+    : fitting.map((candidate) => ({ width: candidate, actual: candidate }));
+}
+
+/** One of a srcset's candidates: a variant's URL and the width it comes out at. */
+export interface SrcsetEntry {
+  readonly url: string;
+  readonly width: number;
+}
+
+/**
+ * A photo's width variants as a <picture> offers them: a <source> for each
+ * of {@link sourceFormats}, then the <img>'s JPEG, with a middling width as
+ * its `src` for browsers that read no srcset.
+ */
+export interface Picture {
+  readonly sources: ReadonlyArray<{
+    readonly type: string;
+    readonly srcset: ReadonlyArray<SrcsetEntry>;
+  }>;
+  readonly src: string;
+  readonly srcset: ReadonlyArray<SrcsetEntry>;
+}
+
+/**
+ * The <picture> of `source`, a photo `width` pixels wide, offered up to
+ * `widest`. Its URLs are paths on this site, or on `origin` when it's
+ * given, for a document this site doesn't serve.
+ */
+export function pictureOf(
+  source: Source,
+  width: number,
+  widest?: Width,
+  origin = "",
+): Picture {
+  const offered = candidates(width, widest);
+  const srcset = (format: Format) =>
+    offered.map(({ width: size, actual }) => ({
+      url: `${origin}${variantPath({ ...source, size: { kind: "width", width: size }, format })}`,
+      width: actual,
+    }));
+  const jpeg = srcset("jpeg");
+  const middling = offered.findIndex(({ width: size }) => size >= 480);
+  return {
+    sources: sourceFormats.map((format) => ({
+      type: formats[format],
+      srcset: srcset(format),
+    })),
+    src: jpeg[middling === -1 ? jpeg.length - 1 : middling]?.url ?? "",
+    srcset: jpeg,
+  };
+}
+
+/** A srcset as HTML writes it: "<url> 240w, <url> 360w". */
+export const srcsetText = (entries: ReadonlyArray<SrcsetEntry>): string =>
+  entries.map(({ url, width }) => `${url} ${width}w`).join(", ");

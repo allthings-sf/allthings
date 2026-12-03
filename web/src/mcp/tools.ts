@@ -16,6 +16,7 @@ import { Year, yearContract } from "allthings-core/src/year.ts";
 import { Effect, Option, Schema } from "effect";
 import { z } from "zod";
 import { type Repositories, repositories } from "../database.ts";
+import { Images } from "../images/route.ts";
 import { mediaOrigin } from "../links.ts";
 import { Site } from "../site.ts";
 import { toolView } from "./apps.ts";
@@ -26,6 +27,7 @@ import {
   proposeToolName,
 } from "./propose.ts";
 import { transientMark } from "./endpoint.ts";
+import { photoVariants, photosKey } from "./photos.ts";
 
 /**
  * The public MCP tools, as app/src/lib/mcp/tools.ts declares them: the same
@@ -312,6 +314,8 @@ const getGuide: ToolProgram = Effect.gen(function* () {
 /**
  * A year of our evenings (core's src/year.ts), the latest with one held
  * when none is asked for. A year without one is an answer, not a failure.
+ * Where the Worker makes image variants, its view also gets each photo's
+ * (photos.ts).
  */
 const getYear = (asked: number | undefined) =>
   Effect.gen(function* () {
@@ -321,9 +325,21 @@ const getYear = (asked: number | undefined) =>
       return fail("No allthings evening has been held yet.");
     }
     const found = yield* Year.use((years) => years.read(year, mediaOrigin));
+    const variants = Option.isSome(yield* Images);
     return Option.match(found, {
       onNone: () => fail(`No allthings evening was held in ${year}.`),
-      onSome: (view) => succeed(yearContract(view, origin)),
+      onSome: (view) => {
+        const answer = succeed(yearContract(view, origin));
+        const photos = variants
+          ? photoVariants(
+              view.evenings.map(({ photo }) => photo),
+              origin,
+            )
+          : {};
+        return Object.keys(photos).length === 0
+          ? answer
+          : { ...answer, _meta: { [photosKey]: photos } };
+      },
     });
   }).pipe(withDataSource("get_year", "years"));
 

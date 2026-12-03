@@ -2,13 +2,15 @@ import { below, portrait } from "allthings-brand/src/layout.ts";
 import type * as Rows from "allthings-core/src/rows.ts";
 import {
   type Format,
+  pictureOf,
   type Size,
   type Source,
   type Square,
+  sourceFormats,
   sourceOf,
+  srcsetText,
   variantPath,
   type Width,
-  widths,
 } from "../images/variants.ts";
 
 /**
@@ -25,9 +27,6 @@ export type ImageMode = "variants" | "originals";
 export const screenShare = (wide: number, narrow: number): string =>
   `${below("l")} ${narrow}vw, ${wide}vw`;
 
-/** The formats offered as <source>s, best first; JPEG is the <img>'s own. */
-const sourceFormats: ReadonlyArray<Format> = ["avif", "webp"];
-
 /** The photos a page in `mode` can show: in "variants", those with a source. */
 export const showable = (
   photos: ReadonlyArray<Rows.Photo>,
@@ -37,43 +36,8 @@ export const showable = (
     ? photos
     : photos.filter((photo) => sourceOf(photo) !== undefined);
 
-/** A width variant and the width it comes out at. */
-interface Candidate {
-  readonly width: Width;
-  readonly actual: number;
-}
-
-/**
- * The widths a photo `width` pixels wide is offered at: those it has, since
- * a variant is never enlarged, up to `widest`. A photo narrower than every
- * width comes once, at its own width.
- */
-function candidates(
-  width: number,
-  widest: Width = widths[widths.length - 1] ?? widths[0],
-): ReadonlyArray<Candidate> {
-  const fitting = widths.filter(
-    (candidate) => candidate <= width && candidate <= widest,
-  );
-  return fitting.length === 0
-    ? [{ width: widths[0], actual: width }]
-    : fitting.map((candidate) => ({ width: candidate, actual: candidate }));
-}
-
 const path = (source: Source, size: Size, format: Format) =>
   variantPath({ ...source, size, format });
-
-const widthSrcset = (
-  source: Source,
-  format: Format,
-  offered: ReadonlyArray<Candidate>,
-) =>
-  offered
-    .map(
-      ({ width, actual }) =>
-        `${path(source, { kind: "width", width }, format)} ${actual}w`,
-    )
-    .join(", ");
 
 interface ImgProps {
   readonly src: string;
@@ -164,25 +128,15 @@ export function Photo({
   if (mode === "originals") return <Img src={photo.url} {...img} />;
   const source = sourceOf(photo);
   if (source === undefined) return "";
-  const offered = candidates(photo.width, widest);
-  // The <img>'s own src, for browsers without srcset: a middling width.
-  const fallback = offered.find(({ width }) => width >= 480) ?? offered.at(-1);
+  const picture = pictureOf(source, photo.width, widest);
   return (
     <picture>
-      {sourceFormats.map((format) => (
-        <source
-          type={`image/${format}`}
-          srcset={widthSrcset(source, format, offered)}
-          sizes={sizes}
-        />
+      {picture.sources.map(({ type, srcset }) => (
+        <source type={type} srcset={srcsetText(srcset)} sizes={sizes} />
       ))}
       <Img
-        src={path(
-          source,
-          { kind: "width", width: fallback?.width ?? widths[0] },
-          "jpeg",
-        )}
-        srcset={widthSrcset(source, "jpeg", offered)}
+        src={picture.src}
+        srcset={srcsetText(picture.srcset)}
         sizes={sizes}
         {...img}
       />
