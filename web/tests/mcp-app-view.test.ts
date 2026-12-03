@@ -200,7 +200,7 @@ const sampleLetter = Schema.decodeUnknownSync(Contract.Letter)({
     },
   ],
   closing:
-    "A sample closing, with [the guide](https://allthings.dev/guide) and [a link that isn't one](javascript:alert(1)).",
+    "A sample closing, with [the guide](https://allthings.dev/guide) and [a link that isn't one](javascript:alert%281%29).",
   approvedOn: "2098-12-28",
 });
 
@@ -1965,7 +1965,8 @@ describe("get_letter's view", () => {
         // Its links open through the host, as every link in the view does.
         all(view.window, ".letter-item strong a")[1]?.click();
         await until(() => view.opened.length > 0, "the link to open");
-        expect(view.opened).toEqual(["https://www.reactmiami.com"]);
+        // As the frame resolves it.
+        expect(view.opened).toEqual(["https://www.reactmiami.com/"]);
       } finally {
         view.window.close();
       }

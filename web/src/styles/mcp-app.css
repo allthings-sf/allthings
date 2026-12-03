@@ -1101,11 +1101,25 @@ html[data-direction="back"]::view-transition-new(stage) {
   color: var(--at-meta);
 }
 
+/* An issue's six parts: three across, two as the frame narrows, then one,
+   so every row is full. */
 .letter-contents {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(var(--at-size-tile-m), 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   column-gap: var(--at-layout-gutter);
   counter-reset: part;
+}
+
+@media (--at-below-l) {
+  .letter-contents {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (--at-below-s) {
+  .letter-contents {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .letter-contents-item {
