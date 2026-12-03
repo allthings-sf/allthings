@@ -6,7 +6,8 @@ import { CacheControl, immutable } from "../src/cache.ts";
 import { parseVariant, variantPath } from "../src/images/variants.ts";
 import { maxResizeBytes, rasterTypeOf } from "../src/images/route.ts";
 import { contentSecurityPolicy } from "../src/pages/response.ts";
-import { catalogDatabase } from "./support/catalog.ts";
+import { catalogDatabase, mediaPhoto } from "./support/catalog.ts";
+import { mcpRequest, rpcMessage } from "./support/http.ts";
 import { dimensions, png, serveMedia } from "./support/media.ts";
 import {
   gzipped,
@@ -742,6 +743,89 @@ describe("an event's page with variants", () => {
       expect(path).toMatch(/^\/(?!\/)/);
     }
   });
+});
+
+describe("get_year with variants", () => {
+  interface Entry {
+    readonly url: string;
+    readonly width: number;
+  }
+  interface Picture {
+    readonly sources: ReadonlyArray<{
+      readonly type: string;
+      readonly srcset: ReadonlyArray<Entry>;
+    }>;
+    readonly src: string;
+    readonly srcset: ReadonlyArray<Entry>;
+  }
+  interface Result {
+    readonly structuredContent: {
+      readonly evenings: ReadonlyArray<{
+        readonly photo: { readonly url: string } | null;
+      }>;
+    };
+    readonly _meta?: Record<string, unknown>;
+  }
+
+  const getYear = async (url: string): Promise<Result> => {
+    const response = await fetch(
+      mcpRequest(`${url}/mcp`, {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name: "get_year", arguments: { year: 2025 } },
+      }),
+    );
+    return (rpcMessage(await response.text()) as { result: Result }).result;
+  };
+
+  it(
+    "carries each photo's picture on this site, for its view, beside the originals",
+    async ({ Variants, Originals }) => {
+      const result = await getYear(Variants);
+      const originals = result.structuredContent.evenings.flatMap(
+        ({ photo }) => (photo === null ? [] : [photo.url]),
+      );
+      // The year's evenings, the earliest first.
+      expect(originals).toEqual([
+        mediaPhoto("sanity"),
+        mediaPhoto("mux"),
+        mediaPhoto("pier-70"),
+      ]);
+      const pictures = result._meta?.["allthings/photos"] as Record<
+        string,
+        Picture
+      >;
+      expect(Object.keys(pictures)).toEqual(originals);
+      const pier = pictures[mediaPhoto("pier-70")];
+      expect(pier?.src).toBe(
+        `${origin}/img/480/jpeg/${version}-q80/events/home/pier-70.jpg`,
+      );
+      expect(
+        pier?.sources.map(({ type, srcset }) => [
+          type,
+          srcset.map(({ width }) => width),
+        ]),
+      ).toEqual([
+        ["image/avif", [240, 360, 480, 720]],
+        ["image/webp", [240, 360, 480, 720]],
+      ]);
+      // Each is a variant this Worker makes.
+      const webp = pier?.sources[1]?.srcset[1]?.url ?? "";
+      expect(webp).toBe(
+        `${origin}/img/360/webp/${version}-q80/events/home/pier-70.jpg`,
+      );
+      const { response, body } = await get(Variants, webp.slice(origin.length));
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("image/webp");
+      expect(dimensions(body)).toEqual({ width: 360, height: 270 });
+      // Without the Images binding, the same answer, and no pictures.
+      const plain = await getYear(Originals);
+      expect(plain.structuredContent).toEqual(result.structuredContent);
+      expect(plain._meta?.["allthings/photos"]).toBeUndefined();
+    },
+    { timeout: 60_000 },
+  );
 });
 
 describe("/ without variants", () => {

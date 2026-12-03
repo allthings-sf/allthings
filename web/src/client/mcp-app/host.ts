@@ -15,6 +15,8 @@ export interface ToolResult {
     readonly text?: string;
   }>;
   readonly structuredContent?: Record<string, unknown>;
+  /** What the server sends the view only, such as get_year's photos. */
+  readonly _meta?: Record<string, unknown>;
 }
 
 export type CallTool = (

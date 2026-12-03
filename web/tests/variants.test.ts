@@ -3,8 +3,10 @@ import {
   formats,
   isKey,
   parseVariant,
+  pictureOf,
   sourceOf,
   squares,
+  srcsetText,
   type Variant,
   variantPath,
   widths,
@@ -143,5 +145,58 @@ describe("a photo's source", () => {
     ],
   ])("is none for a photo %s", (_, value) => {
     expect(sourceOf(value)).toBeUndefined();
+  });
+});
+
+describe("a photo's picture", () => {
+  const source = { key: "events/home/effect.jpg", version: "1767323045" };
+  const widthsOf = (srcset: ReadonlyArray<{ readonly width: number }>) =>
+    srcset.map(({ width }) => width);
+
+  test("offers AVIF, then WebP, then JPEG, at every width the photo has", () => {
+    const picture = pictureOf(source, 1000);
+    expect(picture.sources.map(({ type }) => type)).toEqual([
+      "image/avif",
+      "image/webp",
+    ]);
+    for (const { srcset } of picture.sources) {
+      expect(widthsOf(srcset)).toEqual([240, 360, 480, 720, 960]);
+    }
+    expect(picture.sources[0]?.srcset[0]?.url).toBe(
+      "/img/240/avif/1767323045-q70/events/home/effect.jpg",
+    );
+    expect(widthsOf(picture.srcset)).toEqual([240, 360, 480, 720, 960]);
+    // For browsers that read no srcset, a middling width.
+    expect(picture.src).toBe(
+      "/img/480/jpeg/1767323045-q80/events/home/effect.jpg",
+    );
+  });
+
+  test("goes no wider than it's asked to, and names another origin when asked", () => {
+    const picture = pictureOf(source, 2048, 720, "https://allthings.dev");
+    expect(widthsOf(picture.srcset)).toEqual([240, 360, 480, 720]);
+    expect(picture.sources[1]?.srcset.at(-1)?.url).toBe(
+      "https://allthings.dev/img/720/webp/1767323045-q80/events/home/effect.jpg",
+    );
+  });
+
+  test("offers a photo narrower than every width once, at its own width", () => {
+    const picture = pictureOf(source, 200);
+    expect(picture.srcset).toEqual([
+      {
+        url: "/img/240/jpeg/1767323045-q80/events/home/effect.jpg",
+        width: 200,
+      },
+    ]);
+    expect(picture.src).toBe(picture.srcset[0]?.url ?? "");
+  });
+
+  test("writes its srcsets as HTML does", () => {
+    expect(
+      srcsetText([
+        { url: "/a.jpg", width: 240 },
+        { url: "/b.jpg", width: 360 },
+      ]),
+    ).toBe("/a.jpg 240w, /b.jpg 360w");
   });
 });

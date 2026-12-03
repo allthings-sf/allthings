@@ -26,6 +26,7 @@ import { fullDate, setReaderZone } from "./format.ts";
 import { type CallTool, type Host, hostOf, type ToolResult } from "./host.ts";
 import { swap } from "./motion.ts";
 import { peopleView } from "./people.ts";
+import { picturesOf } from "./pictures.ts";
 import { yearView } from "./year.ts";
 import { guideView } from "./guide.ts";
 
@@ -573,11 +574,13 @@ async function render(
     typeof data["year"] === "number"
   ) {
     const year = data as unknown as Year;
+    const pictures = picturesOf(result._meta);
     const page = yearView(
       year,
       callTool === undefined
-        ? {}
+        ? { pictures }
         : {
+            pictures,
             switchYear: (next) => {
               void switchYear(callTool, next);
             },

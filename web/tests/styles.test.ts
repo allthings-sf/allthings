@@ -523,3 +523,19 @@ describe("the home page's two sentences", () => {
     }
   });
 });
+
+describe("the MCP App view's photos", () => {
+  test("are tiles at most two small tiles and the gap wide, which their variants are asked for at", () => {
+    // A column of the grid is at least one small tile wide, and stretches
+    // until a second would fit beside it: so under 2 × tile-s + space-3,
+    // the width the view asks variants for (src/client/mcp-app/pictures.ts,
+    // held to the tokens in mcp-app-view.test.ts).
+    expect(mcpApp).toContain(
+      `.photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--at-size-tile-s), 1fr));
+  gap: var(--at-space-3);
+}`,
+    );
+  });
+});

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { JSONRPCMessage, Transport } from "@modelcontextprotocol/client";
 import { AppBridge } from "@modelcontextprotocol/ext-apps/app-bridge";
 import type { CallToolResult } from "@modelcontextprotocol/server";
+import { dimension, tokens } from "allthings-brand/src/tokens.ts";
 import * as Contract from "allthings-core/src/contract.ts";
 import eventDetails from "allthings-core/tests/fixtures/event-details.json" with { type: "json" };
 import speakerDirectory from "allthings-core/tests/fixtures/speakers.json" with { type: "json" };
@@ -1324,6 +1325,141 @@ describe("get_year's view", () => {
     },
     slow,
   );
+
+  /** The pictures get_year's result carries for the view, as web/src/mcp/photos.ts makes them. */
+  const effectPicture = (url = "https://allthings.dev/img") => {
+    const srcset = (format: string, q: number) =>
+      [240, 360, 480, 720].map((width) => ({
+        url: `${url}/${width}/${format}/1767323045-q${q}/events/effect.jpg`,
+        width,
+      }));
+    return {
+      sources: [
+        { type: "image/avif", srcset: srcset("avif", 70) },
+        { type: "image/webp", srcset: srcset("webp", 80) },
+      ],
+      src: `${url}/480/jpeg/1767323045-q80/events/effect.jpg`,
+      srcset: srcset("jpeg", 80),
+    };
+  };
+  const withPictures = (
+    year: Record<string, unknown>,
+    pictures: Record<string, unknown>,
+  ): CallToolResult => ({
+    ...result(year),
+    _meta: { "allthings/photos": pictures },
+  });
+  const effectPhoto = "https://media.allthings.dev/events/effect.jpg";
+  // As wide as a photo's tile grows: two small tiles and the gap between
+  // (mcp-app.css, `.photos`, held in styles.test.ts).
+  const photoSizes = `auto, ${
+    2 * dimension(tokens, "size", "tileS").px +
+    dimension(tokens, "space", "3").px
+  }px`;
+
+  test(
+    "shows each photo as the site's variants, at the width its tile is",
+    async () => {
+      const view = await mount("get_year");
+      try {
+        await view.bridge.sendToolInput({ arguments: {} });
+        await view.bridge.sendToolResult(
+          withPictures(yearOf(2026), { [effectPhoto]: effectPicture() }),
+        );
+        const { document } = view.window;
+        await until(
+          () => document.querySelector(".year-page") !== null,
+          "the year",
+        );
+        const pictures = all(view.window, ".photos picture");
+        expect(pictures).toHaveLength(1);
+        const sources = all(view.window, ".photos picture source");
+        expect(sources.map((source) => source.getAttribute("type"))).toEqual([
+          "image/avif",
+          "image/webp",
+        ]);
+        expect(sources[0]?.getAttribute("srcset")).toBe(
+          [240, 360, 480, 720]
+            .map(
+              (width) =>
+                `https://allthings.dev/img/${width}/avif/1767323045-q70/events/effect.jpg ${width}w`,
+            )
+            .join(", "),
+        );
+        for (const source of sources) {
+          expect(source.getAttribute("sizes")).toBe(photoSizes);
+        }
+        const photo = document.querySelector(".photos picture .photo-image");
+        expect(photo?.getAttribute("src")).toBe(
+          "https://allthings.dev/img/480/jpeg/1767323045-q80/events/effect.jpg",
+        );
+        expect(photo?.getAttribute("srcset")).toContain(
+          "https://allthings.dev/img/720/jpeg/1767323045-q80/events/effect.jpg 720w",
+        );
+        expect(photo?.getAttribute("sizes")).toBe(photoSizes);
+        expect(photo?.getAttribute("alt")).toBe("Michael Arnaldi on stage");
+        expect(photo?.getAttribute("loading")).toBe("lazy");
+        expect(photo?.getAttribute("width")).toBe("2048");
+        expect(photo?.getAttribute("height")).toBe("1536");
+        expect(await view.axe()).toEqual([]);
+      } finally {
+        view.window.close();
+      }
+    },
+    slow,
+  );
+
+  for (const [what, picture] of [
+    [
+      "a script for its image",
+      { ...effectPicture(), src: "javascript:alert(1)" },
+    ],
+    ["a URL a srcset can't hold", effectPicture("https://allthings.dev/a,b")],
+    [
+      "a type it doesn't offer",
+      {
+        ...effectPicture(),
+        sources: [{ type: "image/svg+xml", srcset: effectPicture().srcset }],
+      },
+    ],
+    [
+      "a width that isn't whole",
+      {
+        ...effectPicture(),
+        srcset: [{ url: effectPicture().src, width: 480.5 }],
+      },
+    ],
+    ["no widths", { ...effectPicture(), srcset: [] }],
+    [
+      "something else",
+      "https://allthings.dev/img/480/jpeg/1-q80/events/effect.jpg",
+    ],
+  ] as const) {
+    test(
+      `shows the original for a photo whose picture has ${what}`,
+      async () => {
+        const view = await mount("get_year");
+        try {
+          await view.bridge.sendToolInput({ arguments: {} });
+          await view.bridge.sendToolResult(
+            withPictures(yearOf(2026), { [effectPhoto]: picture }),
+          );
+          const { document } = view.window;
+          await until(
+            () => document.querySelector(".year-page") !== null,
+            "the year",
+          );
+          expect(all(view.window, "picture")).toHaveLength(0);
+          const photo = document.querySelector(".photo-image");
+          expect(photo?.getAttribute("src")).toBe(effectPhoto);
+          expect(photo?.getAttribute("srcset")).toBeNull();
+        } finally {
+          view.window.close();
+        }
+      },
+      slow,
+    );
+  }
 
   test(
     "shows another year through get_year, from its tabs",
