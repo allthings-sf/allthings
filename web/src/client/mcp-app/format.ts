@@ -4,7 +4,7 @@
  * from the browser's Intl rather than Effect's DateTime, which the view
  * doesn't bundle. Only numbers are read from Intl's parts, so the text
  * never depends on the reader's locale. Where the reader keeps another
- * zone's clocks, an evening also says when it is on theirs (yourTime).
+ * zone's clocks, an evening also says when it is on theirs (yourTimeParts).
  */
 
 /** Where every evening happens; the contract's `timeZone` says the same. */
@@ -201,16 +201,26 @@ const sameClock = (a: Local, b: Local): boolean =>
   a.hour === b.hour &&
   a.minute === b.minute;
 
+/** When an evening is on the reader's clocks, part by part. */
+export interface YourTime {
+  /** "Thu Oct 1": the day it starts on theirs, where it isn't San Francisco's. */
+  readonly day: string | null;
+  /** "9:30 AM–12:30 PM", as timeRange says it. */
+  readonly clock: string;
+  /** "GMT+9": the zone's short name. */
+  readonly zone: string;
+}
+
 /**
- * "8:30–11:30 PM EST", or "Thu Oct 1, 9:30 AM–12:30 PM GMT+9" on another
- * day: when an evening is on the reader's clocks, or null where they read
- * the same as San Francisco's.
+ * When an evening is on the reader's clocks, or null where they read the
+ * same as San Francisco's: "8:30–11:30 PM" "EST", or "Thu Oct 1" "9:30
+ * AM–12:30 PM" "GMT+9" on another day.
  */
-export function yourTime(
+export function yourTimeParts(
   start: string,
   end: string,
   zone: string | undefined = readerZone,
-): string | null {
+): YourTime | null {
   if (zone === undefined) return null;
   if (
     sameClock(local(start), local(start, zone)) &&
@@ -218,6 +228,9 @@ export function yourTime(
   ) {
     return null;
   }
-  const otherDay = day(start, zone) !== day(start);
-  return `${otherDay ? `${day(start, zone)}, ` : ""}${timeRange(start, end, zone)} ${zoneName(start, zone)}`;
+  return {
+    day: day(start, zone) === day(start) ? null : day(start, zone),
+    clock: timeRange(start, end, zone),
+    zone: zoneName(start, zone),
+  };
 }
