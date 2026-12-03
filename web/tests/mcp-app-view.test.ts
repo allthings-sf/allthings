@@ -558,6 +558,87 @@ describe("the reader's host", () => {
     },
     slow,
   );
+
+  test(
+    "tells a list kept for Back the zone the reader moved to while it was away",
+    async () => {
+      const ahead = summaries.map((summary, index) =>
+        index === 0 ? { ...summary, status: "upcoming" as const } : summary,
+      );
+      const view = await mount(
+        "list_events",
+        (name) =>
+          name === "get_event"
+            ? result({ ...effectNight, status: "upcoming" as const })
+            : result({}),
+        { context: { timeZone: "Europe/London" } },
+      );
+      try {
+        await view.bridge.sendToolInput({ arguments: { when: "all" } });
+        await view.bridge.sendToolResult(result({ events: ahead }));
+        const { document } = view.window;
+        await until(
+          () => document.querySelector(".evening .your-time") !== null,
+          "the reader's time",
+        );
+        all(view.window, ".evening")[0]?.querySelectorAll("button")[0]?.click();
+        await until(
+          () => document.querySelector(".evening-page") !== null,
+          "the lineup",
+        );
+        // The reader moves while the lineup is open, and the list is away.
+        view.bridge.setHostContext({ timeZone: "Asia/Tokyo" });
+        await until(
+          () => text(document.querySelector(".your-time")).includes("GMT+9"),
+          "the lineup in Tokyo",
+        );
+        document.querySelector(".back")?.click();
+        await until(
+          () => document.querySelector(".evening .your-time") !== null,
+          "the list again",
+        );
+        expect(all(view.window, ".your-time").map(text)).toEqual([
+          "Thu Oct 1, 9:30 AM–12:30 PM GMT+9, your time",
+        ]);
+      } finally {
+        view.window.close();
+      }
+    },
+    slow,
+  );
+
+  test(
+    "keeps the handshake and the rest of a change when a host says one part wrong",
+    async () => {
+      // Shapes no host should send, as a broken one might.
+      const view = await mount("list_events", undefined, {
+        context: { safeAreaInsets: null } as never,
+      });
+      try {
+        await view.bridge.sendToolInput({ arguments: { when: "past" } });
+        await view.bridge.sendToolResult(result({ events: summaries }));
+        const { document } = view.window;
+        await until(
+          () => all(view.window, ".evening").length === summaries.length,
+          "the evenings",
+        );
+        const root = document.documentElement;
+        expect(root.dataset["safeTop"]).toBeUndefined();
+        view.bridge.setHostContext({
+          safeAreaInsets: null,
+          containerDimensions: null,
+          displayMode: "fullscreen",
+        } as never);
+        await until(
+          () => root.dataset["mode"] === "fullscreen",
+          "the rest of the change",
+        );
+      } finally {
+        view.window.close();
+      }
+    },
+    slow,
+  );
 });
 
 describe("list_events's view", () => {
