@@ -907,7 +907,11 @@ describe("list_events's view", () => {
         expect(view.calls).toEqual([
           { name: "get_event", arguments: { slug: effectNight.slug } },
         ]);
-        expect(text(document.querySelector("h1"))).toBe("allthings/effect");
+        // The list stays in the document, laid out of sight, under its own
+        // title: the lineup's is its own.
+        expect(text(document.getElementById("evening-title"))).toBe(
+          "allthings/effect",
+        );
         expect(await view.axe()).toEqual([]);
 
         // And back to the list.
@@ -1406,8 +1410,8 @@ describe("browsing evenings", () => {
         expect(document.activeElement).toBe(
           document.getElementById("evening-title"),
         );
-        expect(text(document.getElementById("evening-title"))).toContain(
-          text(all(view.window, ".evening")[0]?.querySelector("h2")),
+        expect(text(document.getElementById("evening-title"))).toBe(
+          "allthings/effect",
         );
         const ids = all(view.window, "[id]").map((element) => element.id);
         expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual(
