@@ -397,6 +397,22 @@ describe("reading sizes, at the accessibility framework's excellent bar", () => 
     expect(factor).toBeCloseTo(25 / 22, 3);
   });
 
+  test("never render text smaller as a reader zooms in from a native-1x display", () => {
+    const body = role("body");
+    const device = (zoom: number) =>
+      (sizeOn(body.size, body.fluid, { ...displays.ultrawide1x, dpr: zoom }) ??
+        0) * zoom;
+    const start = device(1);
+    for (let zoom = 1; zoom <= 5; zoom += 0.01) {
+      // Past the cutoff, text is 22px a CSS pixel, but a CSS pixel is
+      // `zoom` device pixels: never fewer than where the reader started.
+      expect(device(zoom)).toBeGreaterThanOrEqual(start);
+    }
+    // The drop at the cutoff, from 149% to 150%, stays above the start.
+    expect(device(1.5)).toBeLessThan(device(1.49));
+    expect(device(1.5)).toBeGreaterThan(start);
+  });
+
   test("write the 1x sizes in one media query on :root, by resolution alone", () => {
     const css = themeCss(tokens);
     const query = "@media (max-resolution: 1.49dppx) {";

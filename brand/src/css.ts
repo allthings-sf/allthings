@@ -60,6 +60,15 @@ export function length({ px, fluid }: Pick<Dimension, "px" | "fluid">): string {
  * every length that holds it is the tokens' `desktop1x` larger. It only
  * ever enlarges, so it asks nothing about the window or the pointer: a
  * screen it catches that needed less still gets enough.
+ *
+ * `resolution` includes page zoom, so on a native-1x display this stops
+ * matching at 150% zoom and body goes from 25px back to 22px. No query can
+ * avoid that: a text size that never drops where a media query's cutoff is
+ * would have to be the same on both sides of it, which is no cutoff. What
+ * holds is that the rendered size never falls below where the reader
+ * started: at 150% body is 22 x 1.5 = 33 device pixels, above the 25 it was
+ * at 100%, and it only grows with zoom from there. The layout tests check
+ * every zoom step.
  */
 export const desktop1x = "(max-resolution: 1.49dppx)";
 
