@@ -116,7 +116,9 @@ export const belowBreakpoint = (breakpoint: string): string =>
  * Expands the custom media queries a stylesheet defines with
  * `@custom-media --name (query);` wherever an `@media` uses them as
  * `(--name)`, and drops the definitions, as browsers don't read them yet.
- * A query naming one that isn't defined is an error, not a silent miss.
+ * An `@container` may use them too: a breakpoint's width then holds of the
+ * box a component is laid out in, rather than the window. A query naming
+ * one that isn't defined is an error, not a silent miss.
  */
 export function expandCustomMedia(css: string): string {
   const queries = new Map<string, string>();
@@ -127,14 +129,20 @@ export function expandCustomMedia(css: string): string {
       return "";
     },
   );
-  return defined.replace(/@media([^{]*)\{/g, (_, prelude: string) => {
-    const expanded = prelude.replace(/\((--[\w-]+)\)/g, (__, name: string) => {
-      const query = queries.get(name);
-      if (query === undefined) throw new Error(`No custom media ${name}`);
-      return query;
-    });
-    return `@media${expanded}{`;
-  });
+  return defined.replace(
+    /@(media|container)([^{]*)\{/g,
+    (_, rule: string, prelude: string) => {
+      const expanded = prelude.replace(
+        /\((--[\w-]+)\)/g,
+        (__, name: string) => {
+          const query = queries.get(name);
+          if (query === undefined) throw new Error(`No custom media ${name}`);
+          return query;
+        },
+      );
+      return `@${rule}${expanded}{`;
+    },
+  );
 }
 
 function fontFamily(families: ReadonlyArray<string>): string {

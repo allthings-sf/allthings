@@ -21,9 +21,11 @@ export const photosKey = "allthings/photos";
 
 /**
  * The widest variant offered: the view's photo tiles are under 300 CSS
- * pixels wide (mcp-app.css, `.photos`), so 720 covers them at 2x.
+ * pixels wide in a chat (mcp-app.css, `.photos`), which 720 covers at 2x,
+ * and under 664 in a full screen, where 1200, the widest the site makes,
+ * comes nearest.
  */
-const widest = 720;
+const widest = 1200;
 
 /**
  * Each photo's <picture> on the site at `origin`, by the photo's original

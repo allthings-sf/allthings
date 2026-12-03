@@ -160,7 +160,10 @@ export function actButton(
   return button;
 }
 
-/** One evening. Its title takes focus when it replaces a list (main.ts). */
+/**
+ * One evening. Its title, `#evening-title`, takes focus when it opens from
+ * a list (main.ts), and is its own, as it may open beside the list's.
+ */
 export function eveningView(
   event: Event,
   { back, backLabel = "All evenings", saveToCalendar, ask }: EveningOptions,
@@ -214,7 +217,7 @@ export function eveningView(
   backButton?.addEventListener("click", () => back?.());
   return h(
     "article",
-    { class: "view evening-page", "aria-labelledby": "view-title" },
+    { class: "view evening-page", "aria-labelledby": "evening-title" },
     backButton === null
       ? null
       : h("nav", { "aria-label": "Evenings" }, backButton),
@@ -235,7 +238,7 @@ export function eveningView(
       ),
       h(
         "h1",
-        { class: "lockup", id: "view-title", tabindex: "-1" },
+        { class: "lockup", id: "evening-title", tabindex: "-1" },
         ...eveningName(event, "allthings"),
       ),
       event.organizer === null

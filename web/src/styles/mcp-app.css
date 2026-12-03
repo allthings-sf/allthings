@@ -839,6 +839,116 @@ html[data-direction="back"]::view-transition-new(stage) {
   animation-name: at-enter-back;
 }
 
+/* A full screen uses the room (split.ts): a lineup opens beside the
+   evenings list, which narrows to a column with the open evening ruled in
+   the gutter, and Back sits beside the lineup's name, on the list's rule.
+   The list's rows stack by the column's own width (below). Anywhere
+   narrower, the lineup takes the list's place, as in a chat. */
+
+.split-list {
+  container-type: inline-size;
+}
+
+.split[data-open] > .split-list {
+  display: none;
+}
+
+html[data-mode="fullscreen"] .split[data-open] {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 0 var(--at-layout-gutter);
+  align-items: start;
+}
+
+html[data-mode="fullscreen"] .split[data-open] > .split-list {
+  display: flex;
+}
+
+html[data-mode="fullscreen"] .split-list .evening:has([aria-current="true"]) {
+  position: relative;
+}
+
+html[data-mode="fullscreen"]
+  .split-list
+  .evening:has([aria-current="true"])::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(-1 * var(--at-space-3));
+  inline-size: var(--at-stroke-heavy);
+  background: var(--at-slash);
+}
+
+/* The open evening's control reads as the site's own navigation does for
+   the page you're on. */
+.split [aria-current="true"] {
+  color: var(--at-text);
+  text-decoration-thickness: var(--at-stroke-rule);
+}
+
+html[data-mode="fullscreen"] .split-pane > .evening-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--at-space-6) var(--at-space-4);
+  border-top: var(--at-stroke-heavy) solid var(--at-text);
+  padding-top: var(--at-space-3);
+}
+
+html[data-mode="fullscreen"] .split-pane > .evening-page > * {
+  grid-column: 1 / -1;
+}
+
+html[data-mode="fullscreen"] .split-pane > .evening-page > nav {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+html[data-mode="fullscreen"] .split-pane > .evening-page > .evening-head {
+  grid-row: 1;
+  grid-column: 1;
+  border-top: 0;
+  padding-top: 0;
+}
+
+/* Opening and closing beside the list (motion.ts names the parts while
+   they move), the list keeps its place, and its rows their size, as its
+   edge moves, and the lineup slides in from the side it sits on and back
+   out to it. */
+html[data-mode="fullscreen"] .split[data-moving] > .split-list {
+  view-transition-name: list;
+}
+
+html[data-mode="fullscreen"] .split[data-moving] > .split-pane {
+  view-transition-name: detail;
+}
+
+::view-transition-group(list),
+::view-transition-group(detail) {
+  animation-duration: 260ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+::view-transition-group(list) {
+  overflow: clip;
+}
+
+::view-transition-old(list),
+::view-transition-new(list) {
+  height: 100%;
+  object-fit: none;
+  object-position: left top;
+  animation-duration: 260ms;
+}
+
+html[data-direction="forward"]::view-transition-new(detail) {
+  animation: at-enter-forward 260ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+html[data-direction="back"]::view-transition-old(detail) {
+  animation: at-leave-back 260ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
 /* A year of evenings (year.ts): the statement, the figures, the photos,
    the year month by month, where we met, and every evening. */
 
@@ -917,6 +1027,14 @@ html[data-direction="back"]::view-transition-new(stage) {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(var(--at-size-tile-s), 1fr));
   gap: var(--at-space-3);
+}
+
+/* In a full screen, the year's photos are large: tiles at least the
+   brand's large tile, a gutter apart, so one column holds up to two tiles
+   and the gutter, the width pictures.ts asks for (largePhotoSizes). */
+html[data-mode="fullscreen"] .photos {
+  grid-template-columns: repeat(auto-fill, minmax(var(--at-size-tile-l), 1fr));
+  gap: var(--at-layout-gutter);
 }
 
 .photo-link {
@@ -1201,6 +1319,30 @@ html[data-direction="back"]::view-transition-new(stage) {
     grid-template-columns: repeat(6, minmax(0, 1fr));
     row-gap: var(--at-space-3);
   }
+
+  html[data-mode="fullscreen"] .split[data-open] {
+    display: block;
+  }
+
+  html[data-mode="fullscreen"] .split[data-open] > .split-list {
+    display: none;
+  }
+
+  html[data-mode="fullscreen"] .split[data-moving] > .split-list,
+  html[data-mode="fullscreen"] .split[data-moving] > .split-pane {
+    view-transition-name: none;
+  }
+
+  html[data-mode="fullscreen"] .split-pane > .evening-page {
+    display: flex;
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  html[data-mode="fullscreen"] .split-pane > .evening-page > .evening-head {
+    border-top: var(--at-stroke-heavy) solid var(--at-text);
+    padding-top: var(--at-space-3);
+  }
 }
 
 @media (--at-below-m) {
@@ -1209,22 +1351,14 @@ html[data-direction="back"]::view-transition-new(stage) {
   }
 }
 
-@media (--at-below-s) {
+/* An evening's row stacks its date over its name where the box it's laid
+   out in is narrower than a phone's: a phone's frame, or the list's
+   column beside a lineup in a full screen. */
+
+@container (--at-below-s) {
   .evening,
   .sketch-row {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .months {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  /* The map scales down with a phone's width, and its words with it:
-     they're set larger, to read at the size the label role sets. */
-  .map-label,
-  .map-count,
-  .map-water {
-    font-size: calc(var(--at-type-meta-size) * 1.5);
   }
 
   .evening-when {
@@ -1240,6 +1374,20 @@ html[data-direction="back"]::view-transition-new(stage) {
 
   .evening .your-time > span {
     display: inline;
+  }
+}
+
+@media (--at-below-s) {
+  .months {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* The map scales down with a phone's width, and its words with it:
+     they're set larger, to read at the size the label role sets. */
+  .map-label,
+  .map-count,
+  .map-water {
+    font-size: calc(var(--at-type-meta-size) * 1.5);
   }
 }
 
@@ -1349,7 +1497,13 @@ html[data-safe-left="12"] body {
   }
 
   ::view-transition-old(stage),
-  ::view-transition-new(stage) {
+  ::view-transition-new(stage),
+  ::view-transition-group(list),
+  ::view-transition-old(list),
+  ::view-transition-new(list),
+  ::view-transition-group(detail),
+  ::view-transition-old(detail),
+  ::view-transition-new(detail) {
     animation: none;
   }
 }

@@ -374,8 +374,8 @@ describe.each(stylesheets)("%s's lengths", (_, css) => {
     expect(css.match(/(?:^|[{;])\s*--[a-z0-9-]+\s*:/gm)).toBeNull();
   });
 
-  test("break only at the tokens' breakpoints", () => {
-    const preludes = [...css.matchAll(/@media([^{]*)\{/g)].map(
+  test("break only at the tokens' breakpoints, of the window or a box", () => {
+    const preludes = [...css.matchAll(/@(?:media|container)([^{]*)\{/g)].map(
       ([, prelude = ""]) => prelude.trim(),
     );
     expect(preludes.length).toBeGreaterThan(2);
@@ -535,6 +535,18 @@ describe("the MCP App view's photos", () => {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(var(--at-size-tile-s), 1fr));
   gap: var(--at-space-3);
+}`,
+    );
+  });
+
+  test("are large in a full screen: at most two large tiles and the gutter wide", () => {
+    // As above, with the large tile and the layout's gutter: one column
+    // holds up to 2 × tile-l + gutter, the width the view asks variants for
+    // in a full screen (pictures.ts, largePhotoSizes).
+    expect(mcpApp).toContain(
+      `html[data-mode="fullscreen"] .photos {
+  grid-template-columns: repeat(auto-fill, minmax(var(--at-size-tile-l), 1fr));
+  gap: var(--at-layout-gutter);
 }`,
     );
   });

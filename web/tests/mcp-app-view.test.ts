@@ -167,10 +167,13 @@ interface ViewElement {
   value: string;
   readonly form: { requestSubmit(): void } | null;
   readonly hidden: boolean;
+  readonly childElementCount: number;
   click(): void;
   focus(): void;
   dispatchEvent(event: object): boolean;
   getAttribute(name: string): string | null;
+  hasAttribute(name: string): boolean;
+  querySelector(selector: string): ViewElement | null;
   querySelectorAll(selector: string): ArrayLike<ViewElement>;
 }
 
@@ -1136,14 +1139,14 @@ describe("browsing evenings", () => {
           "the lineup",
         );
         expect(document.activeElement).toBe(
-          document.getElementById("view-title"),
+          document.getElementById("evening-title"),
         );
         expect(document.activeElement?.getAttribute("class")).toBe("lockup");
 
-        // And back: the evening's own button, on the list as drawn again.
+        // And back: the evening's own button, on the list as it was.
         document.querySelector(".back")?.click();
         await until(
-          () => all(view.window, ".evening").length === summaries.length,
+          () => document.querySelector(".evening-page") === null,
           "the list again",
         );
         expect(document.activeElement).toBe(
@@ -1306,7 +1309,7 @@ describe("browsing evenings", () => {
         // The list it left is no longer busy when the reader comes back.
         document.querySelector(".back")?.click();
         await until(
-          () => document.getElementById("evenings-list") !== null,
+          () => document.querySelector(".evening-page") === null,
           "the list again",
         );
         expect(
@@ -1348,6 +1351,178 @@ describe("browsing evenings", () => {
         );
         expect(view.contexts.at(-1)).toBe(
           `The reader is looking at recently in the allthings view: ${shown.length} evenings in East Cut.`,
+        );
+      } finally {
+        view.window.close();
+      }
+    },
+    slow,
+  );
+
+  test(
+    "opens a lineup beside the list, marks it the open one, and closes it",
+    async () => {
+      const view = await mount(
+        "list_events",
+        (name, args) =>
+          name === "get_event"
+            ? result(
+                evenings.find(({ slug }) => slug === args["slug"]) ??
+                  effectNight,
+              )
+            : result({}),
+        { offers: { context: true, fullscreen: true } },
+      );
+      try {
+        await view.bridge.sendToolInput({ arguments: { when: "past" } });
+        await view.bridge.sendToolResult(result({ events: summaries }));
+        const { document } = view.window;
+        await until(() => all(view.window, ".evening").length > 0, "the list");
+        view.bridge.setHostContext({ displayMode: "fullscreen" });
+        await until(
+          () => document.documentElement.dataset["mode"] === "fullscreen",
+          "full screen",
+        );
+        const split = document.querySelector(".split");
+        const pane = document.querySelector(".split-pane");
+        const openers = all(view.window, ".evening").map(
+          (row) => row.querySelectorAll("button")[0],
+        );
+        expect(pane?.hidden).toBe(true);
+
+        openers[0]?.click();
+        await until(
+          () => pane?.querySelector(".evening-page") !== null,
+          "the lineup",
+        );
+        // Beside the list, which stays as it was, with the open evening's
+        // control said to be the current one.
+        expect(split?.hasAttribute("data-open")).toBe(true);
+        expect(pane?.hidden).toBe(false);
+        expect(all(view.window, ".split-list .evening")).toHaveLength(
+          summaries.length,
+        );
+        expect(openers[0]?.getAttribute("aria-current")).toBe("true");
+        expect(document.activeElement).toBe(
+          document.getElementById("evening-title"),
+        );
+        expect(text(document.getElementById("evening-title"))).toContain(
+          text(all(view.window, ".evening")[0]?.querySelector("h2")),
+        );
+        const ids = all(view.window, "[id]").map((element) => element.id);
+        expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual(
+          [],
+        );
+        expect(await view.axe()).toEqual([]);
+
+        // Another evening from the list takes its place.
+        const secondUrl = all(view.window, ".evening")[1]
+          ?.querySelector("h2 a")
+          ?.getAttribute("href");
+        expect(secondUrl).toBeString();
+        openers[1]?.click();
+        await until(
+          () =>
+            pane?.querySelector(`.evening-page a[href="${secondUrl}"]`) != null,
+          "the second lineup",
+        );
+        expect(all(view.window, ".split-pane .evening-page")).toHaveLength(1);
+        expect(openers[0]?.hasAttribute("aria-current")).toBe(false);
+        expect(openers[1]?.getAttribute("aria-current")).toBe("true");
+
+        // Back closes it: the list as it was, focus on what opened it.
+        document.querySelector(".split-pane .back")?.click();
+        await until(() => pane?.hidden === true, "the lineup closed");
+        expect(split?.hasAttribute("data-open")).toBe(false);
+        expect(pane?.childElementCount).toBe(0);
+        expect(all(view.window, "[aria-current]")).toEqual([]);
+        expect(document.activeElement).toBe(openers[1] ?? null);
+        await until(
+          () =>
+            view.contexts.at(-1) ===
+            `The reader is looking at recently in the allthings view: ${summaries.length} evenings.`,
+          "the agent told of the list again",
+        );
+      } finally {
+        view.window.close();
+      }
+    },
+    slow,
+  );
+
+  test(
+    "draws a lineup beside the list while another selection fails",
+    async () => {
+      const view = await mount("list_events", async (name) => {
+        if (name === "get_event") {
+          // The lineup answers after the reader has chosen another selection.
+          await Bun.sleep(200);
+          return result(effectNight);
+        }
+        return {
+          isError: true,
+          content: [
+            { type: "text", text: "allthings events are unavailable." },
+          ],
+        };
+      });
+      try {
+        await view.bridge.sendToolInput({ arguments: { when: "past" } });
+        await view.bridge.sendToolResult(result({ events: summaries }));
+        const { document } = view.window;
+        await until(() => all(view.window, ".evening").length > 0, "the list");
+        all(view.window, ".evening")[0]?.querySelectorAll("button")[0]?.click();
+        document.getElementById("tab-all")?.click();
+        await until(
+          () => document.querySelector("#evenings-list [role=alert]") !== null,
+          "the alert",
+        );
+        await until(
+          () => document.querySelector(".split-pane .evening-page") !== null,
+          "the lineup, in place of its sketch",
+        );
+        expect(document.querySelector(".split-pane .sketch")).toBeNull();
+      } finally {
+        view.window.close();
+      }
+    },
+    slow,
+  );
+
+  test(
+    "keeps focus where the reader can see it when the frame lays the lineup out again",
+    async () => {
+      const view = await mount(
+        "list_events",
+        (name) => (name === "get_event" ? result(effectNight) : result({})),
+        { offers: { fullscreen: true } },
+      );
+      try {
+        await view.bridge.sendToolInput({ arguments: { when: "past" } });
+        await view.bridge.sendToolResult(result({ events: summaries }));
+        const { document } = view.window;
+        view.bridge.setHostContext({ displayMode: "fullscreen" });
+        await until(() => all(view.window, ".evening").length > 0, "the list");
+        all(view.window, ".evening")[0]?.querySelectorAll("button")[0]?.click();
+        await until(
+          () => document.querySelector(".split-pane .evening-page") !== null,
+          "the lineup",
+        );
+        // The reader moves back to the list beside it, then the host takes
+        // the view back inline, where the list gives way to the lineup
+        // (mcp-app.css; jsdom lays nothing out, so the list says so).
+        const tab = document.getElementById("tab-past");
+        tab?.focus();
+        expect(document.activeElement).toBe(tab);
+        const list = document.querySelector(".split-list");
+        Object.defineProperty(list, "checkVisibility", { value: () => false });
+        view.bridge.setHostContext({ displayMode: "inline" });
+        await until(
+          () => document.documentElement.dataset["mode"] === "inline",
+          "inline",
+        );
+        expect(document.activeElement).toBe(
+          document.getElementById("evening-title"),
         );
       } finally {
         view.window.close();
@@ -1617,6 +1792,52 @@ describe("get_year's view", () => {
         expect(photo?.getAttribute("width")).toBe("2048");
         expect(photo?.getAttribute("height")).toBe("1536");
         expect(await view.axe()).toEqual([]);
+      } finally {
+        view.window.close();
+      }
+    },
+    slow,
+  );
+
+  test(
+    "asks for each photo at the width a full screen shows it, and back",
+    async () => {
+      // As wide as a full screen's tile grows: two large tiles and the
+      // gutter (mcp-app.css, `html[data-mode="fullscreen"] .photos`).
+      const widest =
+        2 * dimension(tokens, "size", "tileL").px +
+        dimension(tokens, "layout", "gutter").px;
+      const largeSizes = `auto, (max-width: ${widest}px) 100vw, ${widest}px`;
+      const view = await mount("get_year", undefined, {
+        offers: { fullscreen: true },
+      });
+      try {
+        await view.bridge.sendToolInput({ arguments: {} });
+        await view.bridge.sendToolResult(
+          withPictures(yearOf(2026), { [effectPhoto]: effectPicture() }),
+        );
+        const { document } = view.window;
+        await until(
+          () => document.querySelector(".year-page") !== null,
+          "the year",
+        );
+        const sizes = () =>
+          all(view.window, ".photos picture > *").map((part) =>
+            part.getAttribute("sizes"),
+          );
+        expect(sizes()).toEqual([photoSizes, photoSizes, photoSizes]);
+        view.bridge.setHostContext({ displayMode: "fullscreen" });
+        await until(
+          () => document.documentElement.dataset["mode"] === "fullscreen",
+          "full screen",
+        );
+        expect(sizes()).toEqual([largeSizes, largeSizes, largeSizes]);
+        view.bridge.setHostContext({ displayMode: "inline" });
+        await until(
+          () => document.documentElement.dataset["mode"] === "inline",
+          "inline",
+        );
+        expect(sizes()).toEqual([photoSizes, photoSizes, photoSizes]);
       } finally {
         view.window.close();
       }
