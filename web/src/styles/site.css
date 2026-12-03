@@ -181,7 +181,7 @@ main {
 
 /*
  * The header's and footer's links hit at 32px on a mouse, the control size
- * of macOS, and 44px under a finger, each side. The text stays at the
+ * of macOS, and 44px wherever any pointer is a finger, each side. The text stays at the
  * start of its target, so what a reader sees doesn't move.
  */
 .site-nav a,
@@ -199,7 +199,7 @@ main {
   justify-content: center;
 }
 
-@media (pointer: coarse) {
+@media (any-pointer: coarse) {
   .site-nav a,
   .socials a,
   .hosts p a,
@@ -234,7 +234,7 @@ main {
   anchor-name: --at-mode;
 }
 
-@media (pointer: coarse) {
+@media (any-pointer: coarse) {
   .mode > button {
     width: var(--at-size-touch);
     height: var(--at-size-touch);
