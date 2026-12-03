@@ -460,7 +460,7 @@ describe("reading sizes, at the accessibility framework's excellent bar", () => 
 
   test("build a token file without a display size, with no 1x block", () => {
     const file = structuredClone(source) as Record<string, any>;
-    delete file.fontSize.display;
+    delete file["fontSize"].display;
     const decoded = Schema.decodeUnknownExit(TokenFile)(file);
     const css = decoded._tag === "Success" ? themeCss(decoded.value) : "";
     expect(css).toContain("--at-layout-margin");
