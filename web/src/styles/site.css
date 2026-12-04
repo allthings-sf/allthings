@@ -209,6 +209,59 @@ main {
   }
 }
 
+/*
+ * Links that stand on a line of their own in the pages (the evening lists'
+ * "every evening →", a person's links, a talk's links, an address) take the same
+ * target as the header's: 32px on a mouse, 44px where any pointer is a finger. A link
+ * inside a sentence stays as it is.
+ */
+.list-links a,
+.fact-links a,
+.post-link a,
+.post-author,
+.event-person-name,
+.host-names a,
+.person-links a,
+.person-name a,
+.list-title a,
+.year-evening-name a,
+.year-evening-stage a,
+.talk-evening > a,
+.talk-role a,
+.talk-links a,
+dd > p > a {
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--at-size-target);
+  min-height: var(--at-size-target);
+}
+
+/* A short name (x) sits in the middle of its target, so the gaps to its neighbors are even. */
+.person-links a {
+  justify-content: center;
+}
+
+@media (any-pointer: coarse) {
+  .list-links a,
+  .fact-links a,
+  .post-link a,
+  .post-author,
+  .event-person-name,
+  .host-names a,
+  .person-links a,
+  .person-name a,
+  .list-title a,
+  .year-evening-name a,
+  .year-evening-stage a,
+  .talk-evening > a,
+  .talk-role a,
+  .talk-links a,
+  dd > p > a {
+    min-width: var(--at-size-touch);
+    min-height: var(--at-size-touch);
+  }
+}
+
 .site-nav a:hover {
   color: var(--at-link);
   text-decoration: underline;
