@@ -217,7 +217,7 @@ describe("the ledger", () => {
       }),
     );
     expect(html).toContain(
-      `<dd><p class="at-type-meta">neighborhood</p><p class="fact-head place">Potrero Hill</p><p class="venue">Convex HQ</p><p><a href="${googleMaps("444 De Haro St #218, San Francisco, CA 94107, USA")}"><span>444 De Haro St #218, San Francisco, CA 94107, USA</span>`,
+      `<dd><p class="at-type-meta">neighborhood</p><p class="fact-head place">Potrero Hill</p><p class="venue">Convex HQ</p><p class="venue-link"><a href="${googleMaps("444 De Haro St #218, San Francisco, CA 94107, USA")}"><span>444 De Haro St #218, San Francisco, CA 94107, USA</span>`,
     );
   });
 

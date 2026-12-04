@@ -223,6 +223,11 @@ dd > p.fact-head > a,
   margin-inline-start: var(--at-space-1);
 }
 
+/* A long name wraps inside its link instead of holding the link open. */
+.event-person-name > span {
+  min-width: 0;
+}
+
 /* A post link's parts keep the spaces between them ("May 1", " on X", " →"). */
 .post-link a > span {
   white-space: pre-wrap;
