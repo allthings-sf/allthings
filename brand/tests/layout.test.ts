@@ -120,7 +120,9 @@ describe("the theme's layout", () => {
         `.at-type-${kebab} {\n  font-family: var(--at-font-${role.family});\n  font-size: var(--at-type-${kebab}-size);`,
       );
     }
-    expect(css).toContain("--at-type-lead-size: clamp(1.375rem, 3vw, 1.875rem);");
+    expect(css).toContain(
+      "--at-type-lead-size: clamp(1.375rem, 3vw, 1.875rem);",
+    );
     expect(css).toContain("--at-type-body-size: 1.375rem;");
   });
 
