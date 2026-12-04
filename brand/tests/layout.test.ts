@@ -120,8 +120,8 @@ describe("the theme's layout", () => {
         `.at-type-${kebab} {\n  font-family: var(--at-font-${role.family});\n  font-size: var(--at-type-${kebab}-size);`,
       );
     }
-    expect(css).toContain("--at-type-lead-size: clamp(22px, 3vw, 30px);");
-    expect(css).toContain("--at-type-body-size: 22px;");
+    expect(css).toContain("--at-type-lead-size: clamp(1.375rem, 3vw, 1.875rem);");
+    expect(css).toContain("--at-type-body-size: 1.375rem;");
   });
 
   test("names each breakpoint as a custom media query", () => {
@@ -492,9 +492,9 @@ describe("reading sizes, at the accessibility framework's excellent bar", () => 
     const block = css.slice(css.indexOf(query));
     expect(block).toStartWith(`${query}\n  :root {\n`);
     for (const line of [
-      "--at-type-body-size: 23.9px;",
-      "--at-type-meta-size: 19.5px;",
-      "--at-type-list-name-size: 22.8px;",
+      "--at-type-body-size: 1.49375rem;",
+      "--at-type-meta-size: 1.21875rem;",
+      "--at-type-list-name-size: 1.425rem;",
       "--at-size-date-column: 143.4px;",
     ]) {
       expect(block.slice(0, block.indexOf("\n}\n"))).toContain(line);
