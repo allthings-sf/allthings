@@ -179,42 +179,22 @@ main {
   text-decoration: none;
 }
 
-/*
- * The header's and footer's links hit at 32px on a mouse, the control size
- * of macOS, and 44px wherever any pointer is a finger, each side. The text stays at the
- * start of its target, so what a reader sees doesn't move.
- */
-.site-nav a,
-.socials a,
-.hosts p a,
-.wordmark {
-  display: inline-flex;
-  align-items: center;
-  min-width: var(--at-size-target);
-  min-height: var(--at-size-target);
-}
-
 /* A short name (X) sits in the middle of its target, so the gap to its neighbors is even. */
 .socials a {
   justify-content: center;
 }
 
-@media (any-pointer: coarse) {
-  .site-nav a,
-  .socials a,
-  .hosts p a,
-  .wordmark {
-    min-width: var(--at-size-touch);
-    min-height: var(--at-size-touch);
-  }
-}
-
 /*
- * Links that stand on a line of their own in the pages (the evening lists'
- * "every evening →", a person's links, a talk's links, an address) take the same
- * target as the header's: 32px on a mouse, 44px where any pointer is a finger. A link
- * inside a sentence stays as it is.
+ * The header's and footer's links, and the links that stand on a line of their own
+ * in the pages (the evening lists' "every evening →", a person's links, a talk's
+ * links, an address), hit at 32px on a mouse, the control size of macOS, and 44px
+ * wherever any pointer is a finger, each side. The text stays at the start of its
+ * target, so what a reader sees doesn't move. A link inside a sentence stays as it is.
  */
+.site-nav a,
+.socials a,
+.hosts p a,
+.wordmark,
 .list-links a,
 .fact-links a,
 .post-link a,
@@ -238,6 +218,11 @@ dd > p.fact-head > a,
   min-height: var(--at-size-target);
 }
 
+/* A link's arrow keeps the space before it, which a flex box drops from the label's end. */
+.fact-links a > span {
+  margin-inline-start: var(--at-space-1);
+}
+
 /* A post link's parts keep the spaces between them ("May 1", " on X", " →"). */
 .post-link a > span {
   white-space: pre-wrap;
@@ -249,6 +234,10 @@ dd > p.fact-head > a,
 }
 
 @media (any-pointer: coarse) {
+  .site-nav a,
+  .socials a,
+  .hosts p a,
+  .wordmark,
   .list-links a,
   .fact-links a,
   .post-link a,
