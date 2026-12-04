@@ -54,9 +54,14 @@ export function length(
   const largest = size(px);
   if (fluid === undefined) return largest;
   if ("container" in fluid) return `min(${largest}, ${fluid.container}cqi)`;
+  // A bare vw ignores the root size, so text adds a quarter rem to it: the
+  // preferred value then grows with the reader's setting too.
+  const share = rem
+    ? `calc(${fluid.viewport}vw + 0.25rem)`
+    : `${fluid.viewport}vw`;
   return fluid.min === undefined
-    ? `min(${largest}, ${fluid.viewport}vw)`
-    : `clamp(${size(fluid.min.value)}, ${fluid.viewport}vw, ${largest})`;
+    ? `min(${largest}, ${share})`
+    : `clamp(${size(fluid.min.value)}, ${share}, ${largest})`;
 }
 
 /**
