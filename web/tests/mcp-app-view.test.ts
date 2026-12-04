@@ -225,10 +225,13 @@ interface ViewElement {
   value: string;
   readonly form: { requestSubmit(): void } | null;
   readonly hidden: boolean;
+  readonly childElementCount: number;
   click(): void;
   focus(): void;
   dispatchEvent(event: object): boolean;
   getAttribute(name: string): string | null;
+  hasAttribute(name: string): boolean;
+  querySelector(selector: string): ViewElement | null;
   querySelectorAll(selector: string): ArrayLike<ViewElement>;
 }
 
@@ -262,6 +265,8 @@ interface Mounted {
   readonly window: ViewWindow;
   readonly bridge: AppBridge;
   readonly calls: Array<{ name: string; arguments?: Record<string, unknown> }>;
+  /** The tool calls the view cancelled before they answered, by name. */
+  readonly cancelled: Array<string>;
   /** The links the host was asked to open, and refused when `refuseLinks`. */
   readonly opened: Array<string>;
   /** What the view opened on its own, with window.open: nothing, ever. */
@@ -395,6 +400,7 @@ async function mount(
     close: async () => transport.onclose?.(),
   };
   const calls: Mounted["calls"] = [];
+  const cancelled: Mounted["cancelled"] = [];
   const opened: Array<string> = [];
   const sizes: Mounted["sizes"] = [];
   const bridge = new AppBridge(
@@ -455,9 +461,16 @@ async function mount(
     modes.push(mode);
     return { mode };
   };
-  bridge.oncalltool = async (params) => {
+  bridge.oncalltool = async (params, extra) => {
     const args = (params.arguments ?? {}) as Record<string, unknown>;
     calls.push({ name: params.name, arguments: args });
+    // A host forwards this signal with the call (app-bridge.d.ts), which
+    // aborts once the view cancels it.
+    extra.mcpReq.signal.addEventListener(
+      "abort",
+      () => cancelled.push(params.name),
+      { once: true },
+    );
     return answer(params.name, args);
   };
   bridge.onopenlink = async ({ url }) => {
@@ -475,6 +488,7 @@ async function mount(
     window,
     bridge,
     calls,
+    cancelled,
     opened,
     windowOpened,
     sizes,
@@ -645,6 +659,11 @@ describe("while allthings answers", () => {
         expect(text(document.querySelector(".sketch [role=status]"))).toBe(
           "Asking allthings for the lineup_",
         );
+        // Its title takes focus as the lineup's does, for focus that leaves
+        // a list laid out of sight while it's asked for (split.ts).
+        const title = document.querySelector(".sketch #evening-title");
+        title?.focus();
+        expect(document.activeElement).toBe(title);
         answer?.();
         await until(
           () => document.querySelector(".evening-page") !== null,
@@ -962,7 +981,11 @@ describe("list_events's view", () => {
         expect(view.calls).toEqual([
           { name: "get_event", arguments: { slug: effectNight.slug } },
         ]);
-        expect(text(document.querySelector("h1"))).toBe("allthings/effect");
+        // The list stays in the document, laid out of sight, under its own
+        // title: the lineup's is its own.
+        expect(text(document.getElementById("evening-title"))).toBe(
+          "allthings/effect",
+        );
         expect(await view.axe()).toEqual([]);
 
         // And back to the list.
@@ -1073,6 +1096,53 @@ describe("list_events's view", () => {
     },
     slow,
   );
+
+  for (const [how, answer, said] of [
+    [
+      "allthings answers with an error",
+      (): CallToolResult => ({
+        isError: true,
+        content: [{ type: "text", text: "No such event" }],
+      }),
+      "No such event",
+    ],
+    [
+      "the host can't ask",
+      (): CallToolResult => {
+        throw new Error("The host is offline");
+      },
+      "The host couldn't ask allthings for that evening.",
+    ],
+  ] as const) {
+    test(
+      `puts focus on the way back when ${how} for a lineup`,
+      async () => {
+        const view = await mount("list_events", answer);
+        try {
+          await view.bridge.sendToolInput({ arguments: { when: "past" } });
+          await view.bridge.sendToolResult(result({ events: summaries }));
+          const { document } = view.window;
+          await until(
+            () => all(view.window, ".evening").length > 0,
+            "the evenings",
+          );
+          // The button that asked is gone with the list it was on.
+          all(view.window, ".evening")[0]
+            ?.querySelectorAll("button")[0]
+            ?.click();
+          await until(
+            () => text(document.querySelector("[role=alert]")) === said,
+            "the alert",
+          );
+          expect(document.activeElement).toBe(document.querySelector(".back"));
+          expect(text(document.activeElement)).toBe("All evenings");
+        } finally {
+          view.window.close();
+        }
+      },
+      slow,
+    );
+  }
 
   test(
     "opens nothing the host refused to open",
@@ -1194,14 +1264,14 @@ describe("browsing evenings", () => {
           "the lineup",
         );
         expect(document.activeElement).toBe(
-          document.getElementById("view-title"),
+          document.getElementById("evening-title"),
         );
         expect(document.activeElement?.getAttribute("class")).toBe("lockup");
 
-        // And back: the evening's own button, on the list as drawn again.
+        // And back: the evening's own button, on the list as it was.
         document.querySelector(".back")?.click();
         await until(
-          () => all(view.window, ".evening").length === summaries.length,
+          () => document.querySelector(".evening-page") === null,
           "the list again",
         );
         expect(document.activeElement).toBe(
@@ -1364,7 +1434,7 @@ describe("browsing evenings", () => {
         // The list it left is no longer busy when the reader comes back.
         document.querySelector(".back")?.click();
         await until(
-          () => document.getElementById("evenings-list") !== null,
+          () => document.querySelector(".evening-page") === null,
           "the list again",
         );
         expect(
@@ -1406,6 +1476,300 @@ describe("browsing evenings", () => {
         );
         expect(view.contexts.at(-1)).toBe(
           `The reader is looking at recently in the allthings view: ${shown.length} evenings in East Cut.`,
+        );
+      } finally {
+        view.window.close();
+      }
+    },
+    slow,
+  );
+
+  test(
+    "opens a lineup beside the list, marks it the open one, and closes it",
+    async () => {
+      const view = await mount(
+        "list_events",
+        (name, args) =>
+          name === "get_event"
+            ? result(
+                evenings.find(({ slug }) => slug === args["slug"]) ??
+                  effectNight,
+              )
+            : result({}),
+        { offers: { context: true, fullscreen: true } },
+      );
+      try {
+        await view.bridge.sendToolInput({ arguments: { when: "past" } });
+        await view.bridge.sendToolResult(result({ events: summaries }));
+        const { document } = view.window;
+        await until(() => all(view.window, ".evening").length > 0, "the list");
+        view.bridge.setHostContext({ displayMode: "fullscreen" });
+        await until(
+          () => document.documentElement.dataset["mode"] === "fullscreen",
+          "full screen",
+        );
+        const split = document.querySelector(".split");
+        const pane = document.querySelector(".split-pane");
+        const openers = all(view.window, ".evening").map(
+          (row) => row.querySelectorAll("button")[0],
+        );
+        expect(pane?.hidden).toBe(true);
+
+        openers[0]?.click();
+        await until(
+          () => pane?.querySelector(".evening-page") !== null,
+          "the lineup",
+        );
+        // Beside the list, which stays as it was, with the open evening's
+        // control said to be the current one.
+        expect(split?.hasAttribute("data-open")).toBe(true);
+        expect(pane?.hidden).toBe(false);
+        expect(all(view.window, ".split-list .evening")).toHaveLength(
+          summaries.length,
+        );
+        expect(openers[0]?.getAttribute("aria-current")).toBe("true");
+        expect(document.activeElement).toBe(
+          document.getElementById("evening-title"),
+        );
+        expect(text(document.getElementById("evening-title"))).toBe(
+          "allthings/effect",
+        );
+        const ids = all(view.window, "[id]").map((element) => element.id);
+        expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual(
+          [],
+        );
+        expect(await view.axe()).toEqual([]);
+
+        // Another evening from the list takes its place.
+        const secondUrl = all(view.window, ".evening")[1]
+          ?.querySelector("h2 a")
+          ?.getAttribute("href");
+        expect(secondUrl).toBeString();
+        openers[1]?.click();
+        await until(
+          () =>
+            pane?.querySelector(`.evening-page a[href="${secondUrl}"]`) != null,
+          "the second lineup",
+        );
+        expect(all(view.window, ".split-pane .evening-page")).toHaveLength(1);
+        expect(openers[0]?.hasAttribute("aria-current")).toBe(false);
+        expect(openers[1]?.getAttribute("aria-current")).toBe("true");
+
+        // Back closes it: the list as it was, focus on what opened it.
+        document.querySelector(".split-pane .back")?.click();
+        await until(() => pane?.hidden === true, "the lineup closed");
+        expect(split?.hasAttribute("data-open")).toBe(false);
+        expect(pane?.childElementCount).toBe(0);
+        expect(all(view.window, "[aria-current]")).toEqual([]);
+        expect(document.activeElement).toBe(openers[1] ?? null);
+        await until(
+          () =>
+            view.contexts.at(-1) ===
+            `The reader is looking at recently in the allthings view: ${summaries.length} evenings.`,
+          "the agent told of the list again",
+        );
+      } finally {
+        view.window.close();
+      }
+    },
+    slow,
+  );
+
+  test(
+    "cancels the lineup asked for before when the reader chooses another beside the list",
+    async () => {
+      const [first, second] = summaries;
+      // The first evening's lineup is slow to come; the second's is quick.
+      let answerFirst: (() => void) | undefined;
+      const view = await mount(
+        "list_events",
+        async (name, args) => {
+          if (name !== "get_event") return result({});
+          if (args["slug"] === first?.slug) {
+            await new Promise<void>((resolve) => {
+              answerFirst = resolve;
+            });
+          }
+          return result(
+            evenings.find(({ slug }) => slug === args["slug"]) ?? effectNight,
+          );
+        },
+        { offers: { fullscreen: true } },
+      );
+      try {
+        await view.bridge.sendToolInput({ arguments: { when: "past" } });
+        await view.bridge.sendToolResult(result({ events: summaries }));
+        const { document } = view.window;
+        await until(() => all(view.window, ".evening").length > 0, "the list");
+        view.bridge.setHostContext({ displayMode: "fullscreen" });
+        await until(
+          () => document.documentElement.dataset["mode"] === "fullscreen",
+          "full screen",
+        );
+        const openers = all(view.window, ".evening").map(
+          (row) => row.querySelectorAll("button")[0],
+        );
+        openers[0]?.click();
+        await until(() => answerFirst !== undefined, "the first ask");
+        openers[1]?.click();
+        await until(() => view.cancelled.length > 0, "the first cancelled");
+        expect(view.cancelled).toEqual(["get_event"]);
+        const secondUrl = all(view.window, ".evening")[1]
+          ?.querySelector("h2 a")
+          ?.getAttribute("href");
+        expect(secondUrl).toBeString();
+        await until(
+          () =>
+            document.querySelector(
+              `.split-pane .evening-page a[href="${secondUrl}"]`,
+            ) !== null,
+          "the second lineup",
+        );
+        // The first answers anyway, and is dropped: the second stays, and
+        // nothing says the first failed.
+        answerFirst?.();
+        await Bun.sleep(100);
+        expect(all(view.window, ".split-pane .evening-page")).toHaveLength(1);
+        expect(
+          document.querySelector(
+            `.split-pane .evening-page a[href="${secondUrl}"]`,
+          ),
+        ).not.toBeNull();
+        expect(document.querySelector(".split-pane [role=alert]")).toBeNull();
+        expect(view.cancelled).toEqual(["get_event"]);
+        expect(second?.slug).not.toBe(first?.slug);
+      } finally {
+        view.window.close();
+      }
+    },
+    slow,
+  );
+
+  test(
+    "cancels the lineup on its way when the reader lists other evenings beside it",
+    async () => {
+      // The lineup is slow to come; the other evenings come at once.
+      let answerLineup: (() => void) | undefined;
+      const view = await mount(
+        "list_events",
+        async (name) => {
+          if (name === "list_events") return result({ events: summaries });
+          if (name !== "get_event") return result({});
+          await new Promise<void>((resolve) => {
+            answerLineup = resolve;
+          });
+          return result(effectNight);
+        },
+        { offers: { fullscreen: true } },
+      );
+      try {
+        await view.bridge.sendToolInput({ arguments: { when: "past" } });
+        await view.bridge.sendToolResult(result({ events: summaries }));
+        const { document } = view.window;
+        await until(() => all(view.window, ".evening").length > 0, "the list");
+        view.bridge.setHostContext({ displayMode: "fullscreen" });
+        await until(
+          () => document.documentElement.dataset["mode"] === "fullscreen",
+          "full screen",
+        );
+        all(view.window, ".evening")[0]?.querySelectorAll("button")[0]?.click();
+        await until(() => answerLineup !== undefined, "the lineup asked");
+        document.getElementById("tab-upcoming")?.click();
+        await until(
+          () =>
+            document
+              .getElementById("tab-upcoming")
+              ?.getAttribute("aria-selected") === "true",
+          "the other evenings",
+        );
+        await until(() => view.cancelled.length > 0, "the lineup cancelled");
+        expect(view.cancelled).toEqual(["get_event"]);
+        // The lineup answers anyway, and is dropped: nothing opens beside
+        // the new list, and nothing says the lineup failed.
+        answerLineup?.();
+        await Bun.sleep(100);
+        expect(document.querySelector(".split-pane .evening-page")).toBeNull();
+        expect(document.querySelector("[role=alert]")).toBeNull();
+      } finally {
+        view.window.close();
+      }
+    },
+    slow,
+  );
+
+  test(
+    "draws a lineup beside the list while another selection fails",
+    async () => {
+      const view = await mount("list_events", async (name) => {
+        if (name === "get_event") {
+          // The lineup answers after the reader has chosen another selection.
+          await Bun.sleep(200);
+          return result(effectNight);
+        }
+        return {
+          isError: true,
+          content: [
+            { type: "text", text: "allthings events are unavailable." },
+          ],
+        };
+      });
+      try {
+        await view.bridge.sendToolInput({ arguments: { when: "past" } });
+        await view.bridge.sendToolResult(result({ events: summaries }));
+        const { document } = view.window;
+        await until(() => all(view.window, ".evening").length > 0, "the list");
+        all(view.window, ".evening")[0]?.querySelectorAll("button")[0]?.click();
+        document.getElementById("tab-all")?.click();
+        await until(
+          () => document.querySelector("#evenings-list [role=alert]") !== null,
+          "the alert",
+        );
+        await until(
+          () => document.querySelector(".split-pane .evening-page") !== null,
+          "the lineup, in place of its sketch",
+        );
+        expect(document.querySelector(".split-pane .sketch")).toBeNull();
+      } finally {
+        view.window.close();
+      }
+    },
+    slow,
+  );
+
+  test(
+    "keeps focus where the reader can see it when the frame lays the lineup out again",
+    async () => {
+      const view = await mount(
+        "list_events",
+        (name) => (name === "get_event" ? result(effectNight) : result({})),
+        { offers: { fullscreen: true } },
+      );
+      try {
+        await view.bridge.sendToolInput({ arguments: { when: "past" } });
+        await view.bridge.sendToolResult(result({ events: summaries }));
+        const { document } = view.window;
+        view.bridge.setHostContext({ displayMode: "fullscreen" });
+        await until(() => all(view.window, ".evening").length > 0, "the list");
+        all(view.window, ".evening")[0]?.querySelectorAll("button")[0]?.click();
+        await until(
+          () => document.querySelector(".split-pane .evening-page") !== null,
+          "the lineup",
+        );
+        // The reader moves back to the list beside it, then the host takes
+        // the view back inline, where the list gives way to the lineup
+        // (mcp-app.css; jsdom lays nothing out, so the list says so).
+        const tab = document.getElementById("tab-past");
+        tab?.focus();
+        expect(document.activeElement).toBe(tab);
+        const list = document.querySelector(".split-list");
+        Object.defineProperty(list, "checkVisibility", { value: () => false });
+        view.bridge.setHostContext({ displayMode: "inline" });
+        await until(
+          () => document.documentElement.dataset["mode"] === "inline",
+          "inline",
+        );
+        expect(document.activeElement).toBe(
+          document.getElementById("evening-title"),
         );
       } finally {
         view.window.close();
@@ -1675,6 +2039,105 @@ describe("get_year's view", () => {
         expect(photo?.getAttribute("width")).toBe("2048");
         expect(photo?.getAttribute("height")).toBe("1536");
         expect(await view.axe()).toEqual([]);
+      } finally {
+        view.window.close();
+      }
+    },
+    slow,
+  );
+
+  test(
+    "asks for each photo at the width a full screen shows it, and back",
+    async () => {
+      // As wide as a full screen's tile grows: two large tiles and the
+      // gutter (mcp-app.css, `html[data-mode="fullscreen"] .photos`).
+      const widest =
+        2 * dimension(tokens, "size", "tileL").px +
+        dimension(tokens, "layout", "gutter").px;
+      const largeSizes = `auto, (max-width: ${widest}px) 100vw, ${widest}px`;
+      const view = await mount("get_year", undefined, {
+        offers: { fullscreen: true },
+      });
+      try {
+        await view.bridge.sendToolInput({ arguments: {} });
+        await view.bridge.sendToolResult(
+          withPictures(yearOf(2026), { [effectPhoto]: effectPicture() }),
+        );
+        const { document } = view.window;
+        await until(
+          () => document.querySelector(".year-page") !== null,
+          "the year",
+        );
+        const sizes = () =>
+          all(view.window, ".photos picture > *").map((part) =>
+            part.getAttribute("sizes"),
+          );
+        expect(sizes()).toEqual([photoSizes, photoSizes, photoSizes]);
+        view.bridge.setHostContext({ displayMode: "fullscreen" });
+        await until(
+          () => document.documentElement.dataset["mode"] === "fullscreen",
+          "full screen",
+        );
+        expect(sizes()).toEqual([largeSizes, largeSizes, largeSizes]);
+        view.bridge.setHostContext({ displayMode: "inline" });
+        await until(
+          () => document.documentElement.dataset["mode"] === "inline",
+          "inline",
+        );
+        expect(sizes()).toEqual([photoSizes, photoSizes, photoSizes]);
+      } finally {
+        view.window.close();
+      }
+    },
+    slow,
+  );
+
+  test(
+    "asks for the photos again at a full screen's width when the year comes back from a lineup",
+    async () => {
+      const widest =
+        2 * dimension(tokens, "size", "tileL").px +
+        dimension(tokens, "layout", "gutter").px;
+      const largeSizes = `auto, (max-width: ${widest}px) 100vw, ${widest}px`;
+      const view = await mount(
+        "get_year",
+        (name) => (name === "get_event" ? result(effectNight) : result({})),
+        { offers: { fullscreen: true } },
+      );
+      try {
+        await view.bridge.sendToolInput({ arguments: {} });
+        await view.bridge.sendToolResult(
+          withPictures(yearOf(2026), { [effectPhoto]: effectPicture() }),
+        );
+        const { document } = view.window;
+        await until(
+          () => document.querySelector(".year-page") !== null,
+          "the year",
+        );
+        const sizes = () =>
+          all(view.window, ".photos picture > *").map((part) =>
+            part.getAttribute("sizes"),
+          );
+        expect(sizes()).toEqual([photoSizes, photoSizes, photoSizes]);
+
+        // The year is away while a lineup is open, and the frame goes full
+        // screen meanwhile.
+        all(view.window, ".year-page .evening button")[0]?.click();
+        await until(
+          () => document.querySelector(".evening-page") !== null,
+          "the lineup",
+        );
+        view.bridge.setHostContext({ displayMode: "fullscreen" });
+        await until(
+          () => document.documentElement.dataset["mode"] === "fullscreen",
+          "full screen",
+        );
+        document.querySelector(".back")?.click();
+        await until(
+          () => document.querySelector(".year-page") !== null,
+          "the year again",
+        );
+        expect(sizes()).toEqual([largeSizes, largeSizes, largeSizes]);
       } finally {
         view.window.close();
       }

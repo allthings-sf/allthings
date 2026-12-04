@@ -26,8 +26,9 @@ import { fullDate, setReaderZone } from "./format.ts";
 import { type CallTool, type Host, hostOf, type ToolResult } from "./host.ts";
 import { swap } from "./motion.ts";
 import { peopleView } from "./people.ts";
-import { picturesOf } from "./pictures.ts";
+import { picturesOf, resizePhotos } from "./pictures.ts";
 import { sketchOf, stoppedOf } from "./sketch.ts";
+import { keepFocusInSight, type Split, splitOf } from "./split.ts";
 import { yearView } from "./year.ts";
 import { guideView } from "./guide.ts";
 import { letterAbsent, letterOf, letterView, simpleMonth } from "./letter.ts";
@@ -43,7 +44,8 @@ import { letterAbsent, letterOf, letterView, simpleMonth } from "./letter.ts";
  * (another selection of evenings, an evening's lineup, another search),
  * tells the agent what the reader has open, asks the agent in the chat,
  * saves calendar files, opens full screen, and asks the host to open every
- * link.
+ * link. A full screen uses the room: a lineup opens beside the evenings
+ * list (split.ts), and a year's photos are large (pictures.ts).
  */
 
 const root = document.documentElement;
@@ -74,6 +76,8 @@ async function show(
   // A view kept for Back was away when the reader last moved: before it
   // comes back, it says their time in the zone they keep now.
   retellYourTimes(content);
+  // And its photos are asked for at the width the display mode shows them.
+  resizePhotos(content);
   if (direction === "none") stage.replaceChildren(content);
   else await swap(stage, content, direction);
 }
@@ -183,11 +187,22 @@ function applyContext(context: HostContext | undefined): void {
   if (frame !== undefined) {
     root.classList.toggle("fixed-height", typeof frame["height"] === "number");
   }
-  if (typeof context?.displayMode === "string") {
-    root.dataset["mode"] = context.displayMode;
-    const toggle = masthead?.querySelector<HTMLButtonElement>(".expand");
-    if (toggle !== undefined && toggle !== null) labelExpand(toggle);
-  }
+  if (typeof context?.displayMode === "string") setMode(context.displayMode);
+  // A frame of another width may lay a lineup and its list out otherwise.
+  else if (frame !== undefined) keepFocusInSight();
+}
+
+/**
+ * Takes the display mode the host gives: the toggle says what it will do
+ * next, the photos are asked for at the width they're shown now, and
+ * focus stays where the reader can see it.
+ */
+function setMode(mode: string): void {
+  root.dataset["mode"] = mode;
+  const toggle = masthead?.querySelector<HTMLButtonElement>(".expand");
+  if (toggle !== undefined && toggle !== null) labelExpand(toggle);
+  resizePhotos(document);
+  keepFocusInSight();
 }
 
 /** The full-screen toggle says what it will do next. */
@@ -210,7 +225,7 @@ function mastheadOf(): HTMLElement {
         root.dataset["mode"] === "fullscreen" ? "inline" : "fullscreen";
       try {
         const mode = await host.requestDisplayMode?.(next);
-        if (mode !== undefined) root.dataset["mode"] = mode;
+        if (mode !== undefined) setMode(mode);
         labelExpand(toggle);
       } catch {
         // The host kept the frame as it was.
@@ -349,41 +364,89 @@ const lineupOptions = (back?: () => void, backLabel?: string) => ({
       }),
 });
 
-/** Shows an evening's lineup in place of the list, which `back` brings back. */
+/**
+ * Where a lineup opens: moving forward to its sketch as soon as the reader
+ * asks, then settling, in the sketch's place, the lineup or why it isn't
+ * there, unless the reader has moved on since.
+ */
+interface Place {
+  readonly start: (sketch: HTMLElement) => Promise<void>;
+  /** Whether the answer for `change`, sketched as `sketch`, is still wanted. */
+  readonly wants: (sketch: HTMLElement, change: number) => boolean;
+  readonly settle: (content: HTMLElement) => Promise<void> | void;
+}
+
+/**
+ * In the stage, in place of the view the reader opened it from: wanted
+ * while it's the reader's latest change of view.
+ */
+const onStage: Place = {
+  start: (sketch) => show(sketch, "forward"),
+  wants: (_, change) => isLatest(change),
+  settle: (content) => show(content),
+};
+
+/**
+ * Beside the evenings list, or in its place where there's no room
+ * (split.ts): wanted while its sketch is still in the pane, as beside the
+ * list the reader may choose other evenings meanwhile.
+ */
+const besideList = (split: Split, from: HTMLElement): Place => ({
+  start: (sketch) => split.open(sketch, from),
+  wants: (sketch) => split.holds(sketch),
+  settle: (content) => split.fill(content),
+});
+
+/**
+ * The lineup asked for last, while it's on its way: beside the list a
+ * reader may choose evening after evening before one answers, and each
+ * cancels the one before.
+ */
+let lineupAsked: AbortController | undefined;
+
+/** Opens an evening's lineup at `place`, which `back` leaves. */
 async function openEvening(
   callTool: CallTool,
   slug: string,
+  place: Place,
   back: () => void,
   backLabel?: string,
 ): Promise<void> {
   const change = nextChange();
+  lineupAsked?.abort();
+  const asked = new AbortController();
+  lineupAsked = asked;
   // The lineup's shape while allthings answers, as the first call has.
-  await show(sketchOf("event", { slug }, true));
+  const sketch = sketchOf("event", { slug }, true);
+  await place.start(sketch);
+  // Why it isn't there, with focus on the way back, as a lineup's title
+  // takes focus when the lineup comes.
+  const failed = async (text: string): Promise<void> => {
+    const panel = lineupFailed(text, back, backLabel);
+    await place.settle(panel);
+    panel.querySelector<HTMLElement>(".back")?.focus();
+  };
   let evening: ToolResult;
   try {
-    evening = await callTool("get_event", { slug });
+    evening = await callTool("get_event", { slug }, asked.signal);
   } catch {
-    if (isLatest(change)) {
-      await show(
-        lineupFailed(
-          "The host couldn't ask allthings for that evening.",
-          back,
-          backLabel,
-        ),
-      );
+    if (!asked.signal.aborted && place.wants(sketch, change)) {
+      await failed("The host couldn't ask allthings for that evening.");
     }
     return;
+  } finally {
+    if (lineupAsked === asked) lineupAsked = undefined;
   }
-  if (!isLatest(change)) return;
+  if (!place.wants(sketch, change)) return;
   const detail = dataOf(evening);
   if (evening.isError === true || detail === undefined) {
-    await show(lineupFailed(errorOf(evening), back, backLabel));
+    await failed(errorOf(evening));
     return;
   }
   const event = detail as unknown as Event;
-  await show(eveningView(event, lineupOptions(back, backLabel)), "forward");
+  await place.settle(eveningView(event, lineupOptions(back, backLabel)));
   tellEvening(event);
-  document.getElementById("view-title")?.focus();
+  document.getElementById("evening-title")?.focus();
 }
 
 /** Says, over the list it leaves in place, why another selection didn't come. */
@@ -553,6 +616,9 @@ async function render(
   input: Record<string, unknown>,
   direction: "forward" | "back" | "none" = "none",
 ): Promise<void> {
+  // A view drawn anew replaces the one a lineup still on its way was asked
+  // for, beside the list or on stage: that lineup is cancelled too.
+  lineupAsked?.abort();
   // The letter says what it is even when there's no issue to show.
   if (view === "letter") {
     await renderLetter(result, direction);
@@ -572,6 +638,8 @@ async function render(
       place: null,
       shown: events.length,
     };
+    // Set once the list is drawn, before any of its evenings can open.
+    let split: Split | undefined;
     const list = eveningsView(events, {
       when,
       narrowed: (place, shown) => {
@@ -582,9 +650,11 @@ async function render(
         ? {}
         : {
             open: (slug, from) => {
-              void openEvening(callTool, slug, () => {
+              if (split === undefined) return;
+              const opened = split;
+              void openEvening(callTool, slug, besideList(opened, from), () => {
                 nextChange();
-                void show(list, "back").then(() => {
+                void opened.close().then(() => {
                   tellEvenings(when, narrowedTo.shown, narrowedTo.place);
                   from.focus();
                   return undefined;
@@ -596,7 +666,8 @@ async function render(
             },
           }),
     });
-    await show(list, direction);
+    split = splitOf(list);
+    await show(split.element, direction);
     tellEvenings(when, events.length, null);
     return;
   }
@@ -630,6 +701,7 @@ async function render(
               void openEvening(
                 callTool,
                 slug,
+                onStage,
                 () => {
                   nextChange();
                   void show(page, "back").then(() => {

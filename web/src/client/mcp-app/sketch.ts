@@ -215,7 +215,11 @@ export function sketchOf(
   const section = (...children: Array<HTMLElement | null>) =>
     h(
       "section",
-      { class: "view sketch", "aria-labelledby": "view-title" },
+      {
+        class: "view sketch",
+        // A lineup's title is the lineup's own, as it may open beside a list.
+        "aria-labelledby": view === "event" ? "evening-title" : "view-title",
+      },
       ...children,
     );
   if (view === "event") {
@@ -226,7 +230,9 @@ export function sketchOf(
         h("p", { class: "evening-when at-type-meta" }, bar("m")),
         h(
           "h1",
-          { class: "lockup", id: "view-title" },
+          // Focusable as the lineup's own title is, for focus that leaves a
+          // list laid out of sight while it's asked for (split.ts).
+          { class: "lockup", id: "evening-title", tabindex: "-1" },
           spoken("An allthings evening"),
           bar("l"),
         ),

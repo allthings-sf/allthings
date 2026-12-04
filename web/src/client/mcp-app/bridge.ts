@@ -78,8 +78,16 @@ interface Message {
 }
 
 export interface Bridge {
-  /** Sends a request and resolves with its result, or rejects with a HostError. */
-  readonly request: (method: string, params: Params) => Promise<unknown>;
+  /**
+   * Sends a request and resolves with its result, or rejects with a
+   * HostError; once `signal` aborts, cancels it and rejects with an Error
+   * whose cause is the signal's reason.
+   */
+  readonly request: (
+    method: string,
+    params: Params,
+    signal?: AbortSignal,
+  ) => Promise<unknown>;
   readonly notify: (method: string, params: Params) => void;
   /** Handles the host's notification `method`; the last handler set wins. */
   readonly on: (method: string, handler: (params: Params) => void) => void;
@@ -145,10 +153,41 @@ export function connect(host: Window = window.parent): Bridge {
   });
 
   return {
-    request: (method, params) =>
+    request: (method, params, signal) =>
       new Promise((resolve, reject) => {
+        // What a cancelled request rejects with: an Error, with the
+        // signal's reason as its cause.
+        const cancelled = (): Error =>
+          new Error("The reader moved on", { cause: signal?.reason });
+        if (signal?.aborted === true) {
+          reject(cancelled());
+          return;
+        }
         const id = nextId++;
-        pending.set(id, { resolve, reject });
+        // A request the view stops wanting is cancelled as MCP cancels any
+        // (`notifications/cancelled`): the host may stop its work, and an
+        // answer that comes anyway is dropped.
+        const cancel = (): void => {
+          if (!pending.delete(id)) return;
+          post({
+            jsonrpc: "2.0",
+            method: "notifications/cancelled",
+            params: { requestId: id, reason: "The reader moved on" },
+          });
+          reject(cancelled());
+        };
+        signal?.addEventListener("abort", cancel, { once: true });
+        const done = (): void => signal?.removeEventListener("abort", cancel);
+        pending.set(id, {
+          resolve: (result) => {
+            done();
+            resolve(result);
+          },
+          reject: (error) => {
+            done();
+            reject(error);
+          },
+        });
         post({ jsonrpc: "2.0", id, method, params });
       }),
     notify: (method, params) => post({ jsonrpc: "2.0", method, params }),

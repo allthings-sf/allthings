@@ -19,9 +19,11 @@ export interface ToolResult {
   readonly _meta?: Record<string, unknown>;
 }
 
+/** Calls a tool, cancelling the call once `signal`, if any, aborts. */
 export type CallTool = (
   name: string,
   args: Record<string, unknown>,
+  signal?: AbortSignal,
 ) => Promise<ToolResult>;
 
 /**
@@ -85,11 +87,12 @@ export function hostOf(
     -readonly [K in keyof Host]: Host[K];
   } = {};
   if (capabilities.serverTools !== undefined) {
-    host.callTool = async (name, args) =>
-      (await bridge.request("tools/call", {
-        name,
-        arguments: args,
-      })) as ToolResult;
+    host.callTool = async (name, args, signal) =>
+      (await bridge.request(
+        "tools/call",
+        { name, arguments: args },
+        signal,
+      )) as ToolResult;
   }
   // The view sends these two text, so it offers them only to a host that
   // takes text in them.
