@@ -2030,6 +2030,40 @@ describe("get_letter's view", () => {
   );
 
   test(
+    "says so when the host answers the letter's question as failed, and offers it again",
+    async () => {
+      const view = await mount("get_letter", undefined, {
+        offers: { message: "failing" },
+      });
+      try {
+        await view.bridge.sendToolInput({ arguments: {} });
+        await view.bridge.sendToolResult(noLetter);
+        const { document } = view.window;
+        await until(
+          () => document.querySelector(".letter-empty") !== null,
+          "the letter's empty state",
+        );
+        const ask = all(view.window, ".actions button").find(
+          (each) => text(each) === "Ask for our next evenings",
+        );
+        ask?.click();
+        await until(() => text(ask) === "The host couldn’t", "the failure");
+        expect(view.messages).toEqual([
+          "What allthings evenings are coming up?",
+        ]);
+        expect(ask?.getAttribute("disabled")).toBeNull();
+        await until(
+          () => text(ask) === "Ask for our next evenings",
+          "the question offered again",
+        );
+      } finally {
+        view.window.close();
+      }
+    },
+    slow,
+  );
+
+  test(
     "offers to ask only where the host takes messages, and says a result it can't read is one",
     async () => {
       const view = await mount("get_letter");

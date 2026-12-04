@@ -1,5 +1,6 @@
 import type { Letter } from "allthings-core/src/contract.ts";
 import { type Child, h, isWebUrl, link } from "./dom.ts";
+import { actButton } from "./evening.ts";
 import { simpleDays } from "./format.ts";
 
 /**
@@ -159,17 +160,14 @@ export function letterAbsent(
   said: string,
   { ask }: LetterOptions = {},
 ): HTMLElement {
+  // As an evening's question is asked: a host that refuses it says so on
+  // the button, which comes back for another try.
   const asking =
     ask === undefined
       ? null
-      : h(
-          "button",
-          { type: "button", class: "quiet" },
-          "Ask for our next evenings",
+      : actButton("Ask for our next evenings", "Asking", () =>
+          ask("What allthings evenings are coming up?"),
         );
-  asking?.addEventListener("click", () => {
-    void ask?.("What allthings evenings are coming up?");
-  });
   return h(
     "section",
     { class: "view letter-page letter-empty", "aria-labelledby": "view-title" },
