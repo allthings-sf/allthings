@@ -245,7 +245,7 @@ function Where({
         {venue.address === null || venue.mapQuery === null ? (
           ""
         ) : (
-          <p>
+          <p class="venue-link">
             <a href={googleMaps(venue.mapQuery)}>
               <span safe>{venue.address}</span>
               <span class="visually-hidden">, on Google Maps</span>

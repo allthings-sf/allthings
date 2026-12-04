@@ -223,17 +223,24 @@ main {
 .host-names a,
 .person-links a,
 .person-name a,
+.speaker-who a,
 .list-title a,
 .year-evening-name a,
 .year-evening-stage a,
 .talk-evening > a,
 .talk-role a,
 .talk-links a,
-dd > p > a {
+dd > p.fact-head > a,
+.venue-link a {
   display: inline-flex;
   align-items: center;
   min-width: var(--at-size-target);
   min-height: var(--at-size-target);
+}
+
+/* A post link's parts keep the spaces between them ("May 1", " on X", " →"). */
+.post-link a > span {
+  white-space: pre-wrap;
 }
 
 /* A short name (x) sits in the middle of its target, so the gaps to its neighbors are even. */
@@ -250,13 +257,15 @@ dd > p > a {
   .host-names a,
   .person-links a,
   .person-name a,
+  .speaker-who a,
   .list-title a,
   .year-evening-name a,
   .year-evening-stage a,
   .talk-evening > a,
   .talk-role a,
   .talk-links a,
-  dd > p > a {
+  dd > p.fact-head > a,
+  .venue-link a {
     min-width: var(--at-size-touch);
     min-height: var(--at-size-touch);
   }
