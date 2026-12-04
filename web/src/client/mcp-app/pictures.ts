@@ -23,6 +23,20 @@ export const photosKey = "allthings/photos";
  */
 export const photoSizes = "auto, 284px";
 
+/**
+ * How wide a tile is shown in a full screen, where the photos are large:
+ * at most two of the brand's large tiles and the gutter between them
+ * (mcp-app.css, `html[data-mode="fullscreen"] .photos`), and never wider
+ * than the frame.
+ */
+export const largePhotoSizes = "auto, (max-width: 664px) 100vw, 664px";
+
+/** How wide the photos are shown in the display mode the view is in. */
+const sizesNow = (): string =>
+  document.documentElement.dataset["mode"] === "fullscreen"
+    ? largePhotoSizes
+    : photoSizes;
+
 /** A photo's <picture>, its srcsets as HTML writes them. */
 export interface Picture {
   readonly sources: ReadonlyArray<{
@@ -118,14 +132,29 @@ export function photoImage(
     if (isWebUrl(photo.url)) image.src = photo.url;
     return image;
   }
+  const sizes = sizesNow();
   const sources = picture.sources.map(({ type, srcset }) => {
     const source = h("source", { type });
     source.srcset = srcset;
-    source.sizes = photoSizes;
+    source.sizes = sizes;
     return source;
   });
-  image.sizes = photoSizes;
+  image.sizes = sizes;
   image.srcset = picture.srcset;
   image.src = picture.src;
   return h("picture", null, sources, image);
+}
+
+/**
+ * Says again how wide each photo in `scope` is shown, once the host has
+ * changed the display mode: a browser that can't lay a lazy image out
+ * first picks its variant from this, and picks again when it changes.
+ */
+export function resizePhotos(scope: ParentNode): void {
+  const sizes = sizesNow();
+  for (const part of scope.querySelectorAll<
+    HTMLSourceElement | HTMLImageElement
+  >("picture > source, picture > img")) {
+    if (part.sizes !== sizes) part.sizes = sizes;
+  }
 }

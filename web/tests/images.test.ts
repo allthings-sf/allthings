@@ -807,8 +807,8 @@ describe("get_year with variants", () => {
           srcset.map(({ width }) => width),
         ]),
       ).toEqual([
-        ["image/avif", [240, 360, 480, 720]],
-        ["image/webp", [240, 360, 480, 720]],
+        ["image/avif", [240, 360, 480, 720, 960, 1200]],
+        ["image/webp", [240, 360, 480, 720, 960, 1200]],
       ]);
       // Each is a variant this Worker makes.
       const webp = pier?.sources[1]?.srcset[1]?.url ?? "";

@@ -70,6 +70,22 @@ const rows = (n: number, row: (index: number) => HTMLElement = eveningRow) =>
     Array.from({ length: n }, (_, index) => row(index)),
   );
 
+/** A section's paragraphs, as the letter sets them: each a few lines long. */
+const paragraphs = (n: number) =>
+  h(
+    "ul",
+    { class: "letter-items", "aria-hidden": "true" },
+    Array.from({ length: n }, (_, index) =>
+      h(
+        "li",
+        { class: "letter-item sketch-paragraph" },
+        bar("l"),
+        bar(index % 2 === 0 ? "l" : "m"),
+        bar(index % 2 === 0 ? "m" : "s"),
+      ),
+    ),
+  );
+
 /** The status the sketch says: what allthings is being asked for. */
 const asking = (what: string) =>
   h("p", { class: "waiting at-type-meta", role: "status" }, what, cursor());
@@ -110,6 +126,12 @@ const selectionOf = (
 const yearOf = (args: Record<string, unknown>): number | null => {
   const year = args["year"];
   return typeof year === "number" && Number.isInteger(year) ? year : null;
+};
+
+/** The month get_letter is asked for, YYYY-MM, when the arguments name one. */
+const monthOf = (args: Record<string, unknown>): string | null => {
+  const month = written(args, "month");
+  return month !== undefined && /^\d{4}-\d{2}$/.test(month) ? month : null;
 };
 
 /** Which evenings a list asks for, as the status says it. */
@@ -165,6 +187,18 @@ function headOf(
       asking: "Asking allthings for the guide",
     };
   }
+  if (view === "letter") {
+    const month = monthOf(args);
+    return {
+      title: "the letter",
+      asking:
+        month !== null
+          ? `Asking allthings for the letter of ${month.replace("-", ".")}`
+          : whole
+            ? "Asking allthings for the latest letter"
+            : "Asking allthings for the letter",
+    };
+  }
   return { title: null, asking: "Asking allthings" };
 }
 
@@ -181,7 +215,11 @@ export function sketchOf(
   const section = (...children: Array<HTMLElement | null>) =>
     h(
       "section",
-      { class: "view sketch", "aria-labelledby": "view-title" },
+      {
+        class: "view sketch",
+        // A lineup's title is the lineup's own, as it may open beside a list.
+        "aria-labelledby": view === "event" ? "evening-title" : "view-title",
+      },
       ...children,
     );
   if (view === "event") {
@@ -192,7 +230,9 @@ export function sketchOf(
         h("p", { class: "evening-when at-type-meta" }, bar("m")),
         h(
           "h1",
-          { class: "lockup", id: "view-title" },
+          // Focusable as the lineup's own title is, for focus that leaves a
+          // list laid out of sight while it's asked for (split.ts).
+          { class: "lockup", id: "evening-title", tabindex: "-1" },
           spoken("An allthings evening"),
           bar("l"),
         ),
@@ -236,6 +276,26 @@ export function sketchOf(
         ),
       ),
       rows(3),
+    );
+  }
+  if (view === "letter") {
+    return section(
+      h(
+        "header",
+        { class: "letter-head" },
+        h("p", { class: "at-type-meta", "aria-hidden": "true" }, bar("s")),
+        h(
+          "h1",
+          { class: "lockup", id: "view-title" },
+          spoken("The allthings letter"),
+          bar("l"),
+        ),
+        asking(said.asking),
+      ),
+      h("p", { class: "part-title", "aria-hidden": "true" }, bar("s")),
+      paragraphs(3),
+      h("p", { class: "part-title", "aria-hidden": "true" }, bar("s")),
+      paragraphs(2),
     );
   }
   if (view === "speakers") {

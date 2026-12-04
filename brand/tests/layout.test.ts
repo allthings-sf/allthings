@@ -153,15 +153,34 @@ describe("custom media queries", () => {
     );
   });
 
+  test("expand where @container names them too, after a container's name", () => {
+    const css = expandCustomMedia(
+      [
+        "@custom-media --at-below-s (max-width: 479.98px);",
+        "@container (--at-below-s) {}",
+        "@container evenings (--at-below-s) {}",
+      ].join("\n"),
+    );
+    expect(css).toBe(
+      [
+        "@container (max-width: 479.98px) {}",
+        "@container evenings (max-width: 479.98px) {}",
+      ].join("\n"),
+    );
+  });
+
   test("fail on a name nobody defined", () => {
     expect(() => expandCustomMedia("@media (--at-below-q) {}")).toThrow(
+      "No custom media --at-below-q",
+    );
+    expect(() => expandCustomMedia("@container (--at-below-q) {}")).toThrow(
       "No custom media --at-below-q",
     );
   });
 
   test("leave the theme with none unexpanded", () => {
     const css = expandCustomMedia(themeCss(tokens));
-    expect(css).not.toMatch(/@custom-media|@media[^{]*\(--/);
+    expect(css).not.toMatch(/@custom-media|@(?:media|container)[^{]*\(--/);
   });
 });
 
