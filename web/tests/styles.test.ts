@@ -542,10 +542,14 @@ describe("the MCP App view's photos", () => {
   test("are large in a full screen: at most two large tiles and the gutter wide", () => {
     // As above, with the large tile and the layout's gutter: one column
     // holds up to 2 × tile-l + gutter, the width the view asks variants for
-    // in a full screen (pictures.ts, largePhotoSizes).
+    // in a full screen (pictures.ts, largePhotoSizes). A frame narrower
+    // than one large tile holds one tile no wider than itself.
     expect(mcpApp).toContain(
       `html[data-mode="fullscreen"] .photos {
-  grid-template-columns: repeat(auto-fill, minmax(var(--at-size-tile-l), 1fr));
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, var(--at-size-tile-l)), 1fr)
+  );
   gap: var(--at-layout-gutter);
 }`,
     );

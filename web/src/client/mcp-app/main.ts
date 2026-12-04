@@ -75,6 +75,8 @@ async function show(
   // A view kept for Back was away when the reader last moved: before it
   // comes back, it says their time in the zone they keep now.
   retellYourTimes(content);
+  // And its photos are asked for at the width the display mode shows them.
+  resizePhotos(content);
   if (direction === "none") stage.replaceChildren(content);
   else await swap(stage, content, direction);
 }
@@ -394,6 +396,13 @@ const besideList = (split: Split, from: HTMLElement): Place => ({
   settle: (content) => split.fill(content),
 });
 
+/**
+ * The lineup asked for last, while it's on its way: beside the list a
+ * reader may choose evening after evening before one answers, and each
+ * cancels the one before.
+ */
+let lineupAsked: AbortController | undefined;
+
 /** Opens an evening's lineup at `place`, which `back` leaves. */
 async function openEvening(
   callTool: CallTool,
@@ -403,28 +412,34 @@ async function openEvening(
   backLabel?: string,
 ): Promise<void> {
   const change = nextChange();
+  lineupAsked?.abort();
+  const asked = new AbortController();
+  lineupAsked = asked;
   // The lineup's shape while allthings answers, as the first call has.
   const sketch = sketchOf("event", { slug }, true);
   await place.start(sketch);
+  // Why it isn't there, with focus on the way back, as a lineup's title
+  // takes focus when the lineup comes.
+  const failed = async (text: string): Promise<void> => {
+    const panel = lineupFailed(text, back, backLabel);
+    await place.settle(panel);
+    panel.querySelector<HTMLElement>(".back")?.focus();
+  };
   let evening: ToolResult;
   try {
-    evening = await callTool("get_event", { slug });
+    evening = await callTool("get_event", { slug }, asked.signal);
   } catch {
-    if (place.wants(sketch, change)) {
-      await place.settle(
-        lineupFailed(
-          "The host couldn't ask allthings for that evening.",
-          back,
-          backLabel,
-        ),
-      );
+    if (!asked.signal.aborted && place.wants(sketch, change)) {
+      await failed("The host couldn't ask allthings for that evening.");
     }
     return;
+  } finally {
+    if (lineupAsked === asked) lineupAsked = undefined;
   }
   if (!place.wants(sketch, change)) return;
   const detail = dataOf(evening);
   if (evening.isError === true || detail === undefined) {
-    await place.settle(lineupFailed(errorOf(evening), back, backLabel));
+    await failed(errorOf(evening));
     return;
   }
   const event = detail as unknown as Event;

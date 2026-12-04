@@ -196,7 +196,9 @@ export function sketchOf(
         h("p", { class: "evening-when at-type-meta" }, bar("m")),
         h(
           "h1",
-          { class: "lockup", id: "evening-title" },
+          // Focusable as the lineup's own title is, for focus that leaves a
+          // list laid out of sight while it's asked for (split.ts).
+          { class: "lockup", id: "evening-title", tabindex: "-1" },
           spoken("An allthings evening"),
           bar("l"),
         ),

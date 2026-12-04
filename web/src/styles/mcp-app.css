@@ -1031,9 +1031,13 @@ html[data-direction="back"]::view-transition-old(detail) {
 
 /* In a full screen, the year's photos are large: tiles at least the
    brand's large tile, a gutter apart, so one column holds up to two tiles
-   and the gutter, the width pictures.ts asks for (largePhotoSizes). */
+   and the gutter, the width pictures.ts asks for (largePhotoSizes). A
+   full screen narrower than one large tile holds one tile its own width. */
 html[data-mode="fullscreen"] .photos {
-  grid-template-columns: repeat(auto-fill, minmax(var(--at-size-tile-l), 1fr));
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, var(--at-size-tile-l)), 1fr)
+  );
   gap: var(--at-layout-gutter);
 }
 
