@@ -108,7 +108,7 @@ describe("the theme's layout", () => {
       }
     }
     expect(css).toContain("--at-layout-margin: clamp(16px, 4.5vw, 64px);");
-    expect(css).toContain("--at-measure-prose: 68ch;");
+    expect(css).toContain("--at-measure-prose: 63ch;");
     expect(css).toContain("--at-ledger-label: 3;");
     expect(css).toContain("--at-ledger-content: 9;");
   });
