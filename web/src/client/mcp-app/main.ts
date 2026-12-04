@@ -583,6 +583,9 @@ async function render(
   input: Record<string, unknown>,
   direction: "forward" | "back" | "none" = "none",
 ): Promise<void> {
+  // A view drawn anew replaces the one a lineup still on its way was asked
+  // for, beside the list or on stage: that lineup is cancelled too.
+  lineupAsked?.abort();
   if (result.isError === true) {
     await show(notice(errorOf(result), "alert"));
     return;

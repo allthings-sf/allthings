@@ -1588,6 +1588,58 @@ describe("browsing evenings", () => {
   );
 
   test(
+    "cancels the lineup on its way when the reader lists other evenings beside it",
+    async () => {
+      // The lineup is slow to come; the other evenings come at once.
+      let answerLineup: (() => void) | undefined;
+      const view = await mount(
+        "list_events",
+        async (name) => {
+          if (name === "list_events") return result({ events: summaries });
+          if (name !== "get_event") return result({});
+          await new Promise<void>((resolve) => {
+            answerLineup = resolve;
+          });
+          return result(effectNight);
+        },
+        { offers: { fullscreen: true } },
+      );
+      try {
+        await view.bridge.sendToolInput({ arguments: { when: "past" } });
+        await view.bridge.sendToolResult(result({ events: summaries }));
+        const { document } = view.window;
+        await until(() => all(view.window, ".evening").length > 0, "the list");
+        view.bridge.setHostContext({ displayMode: "fullscreen" });
+        await until(
+          () => document.documentElement.dataset["mode"] === "fullscreen",
+          "full screen",
+        );
+        all(view.window, ".evening")[0]?.querySelectorAll("button")[0]?.click();
+        await until(() => answerLineup !== undefined, "the lineup asked");
+        document.getElementById("tab-upcoming")?.click();
+        await until(
+          () =>
+            document
+              .getElementById("tab-upcoming")
+              ?.getAttribute("aria-selected") === "true",
+          "the other evenings",
+        );
+        await until(() => view.cancelled.length > 0, "the lineup cancelled");
+        expect(view.cancelled).toEqual(["get_event"]);
+        // The lineup answers anyway, and is dropped: nothing opens beside
+        // the new list, and nothing says the lineup failed.
+        answerLineup?.();
+        await Bun.sleep(100);
+        expect(document.querySelector(".split-pane .evening-page")).toBeNull();
+        expect(document.querySelector("[role=alert]")).toBeNull();
+      } finally {
+        view.window.close();
+      }
+    },
+    slow,
+  );
+
+  test(
     "draws a lineup beside the list while another selection fails",
     async () => {
       const view = await mount("list_events", async (name) => {
