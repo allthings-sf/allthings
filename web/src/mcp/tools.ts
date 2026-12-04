@@ -546,6 +546,7 @@ export function registerTools(
       inputSchema: toolInputs.get_letter,
       outputSchema: outputSchema(Schema.Struct(Contract.Letter.fields)),
       annotations: readOnly,
+      _meta: toolView("get_letter"),
     },
     (input) => call("get_letter", input),
   );

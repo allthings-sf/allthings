@@ -41,7 +41,7 @@ interface ViewInfo {
   readonly title: string;
   readonly description: string;
   /** What the document draws (src/client/mcp-app/main.ts reads it). */
-  readonly view: "events" | "event" | "speakers" | "year" | "guide";
+  readonly view: "events" | "event" | "speakers" | "year" | "guide" | "letter";
 }
 
 /** The views, by the tool each draws. */
@@ -85,6 +85,14 @@ export const views = {
     description:
       "Happenings worth the trip, starred as the Michelin guide stars a restaurant: what's next on a line from today, and every entry with why it's worth going, who runs it and when it is.",
     view: "guide",
+  },
+  get_letter: {
+    uri: "ui://allthings/letter.html",
+    name: "letter",
+    title: "The allthings letter",
+    description:
+      "An issue of the allthings letter as the site sets it: each section under its heading, each item linking what it names, then the closing. Before the first issue, what the letter is and how to get it.",
+    view: "letter",
   },
 } as const satisfies Partial<Record<ToolName, ViewInfo>>;
 
