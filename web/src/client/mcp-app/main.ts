@@ -31,6 +31,7 @@ import { sketchOf, stoppedOf } from "./sketch.ts";
 import { keepFocusInSight, type Split, splitOf } from "./split.ts";
 import { yearView } from "./year.ts";
 import { guideView } from "./guide.ts";
+import { letterAbsent, letterOf, letterView, simpleMonth } from "./letter.ts";
 
 /**
  * The allthings view, as an MCP App (web/src/mcp/views.ts serves it). The
@@ -577,6 +578,38 @@ function searchFailed(text: string): void {
   document.querySelector(".search")?.after(notice(text, "alert"));
 }
 
+/**
+ * get_letter's answer: the issue, or, when there's none to show (the
+ * first hasn't gone out yet), what the letter is and how to get it.
+ */
+async function renderLetter(
+  result: ToolResult,
+  direction: "forward" | "back" | "none",
+): Promise<void> {
+  const letter = result.isError === true ? undefined : letterOf(dataOf(result));
+  if (letter !== undefined) {
+    await show(letterView(letter), direction);
+    host.tellModel?.(
+      `The reader is reading the allthings letter of ${simpleMonth(letter.month)}, “${letter.title}”, in the allthings view.`,
+      { view: "letter", month: letter.month },
+    );
+    return;
+  }
+  const said =
+    result.isError === true
+      ? errorOf(result)
+      : "allthings couldn't show this letter.";
+  const { askInChat } = host;
+  await show(
+    letterAbsent(said, askInChat === undefined ? {} : { ask: askInChat }),
+    direction,
+  );
+  host.tellModel?.(
+    `The reader has the allthings letter open in the allthings view, with no issue to read: ${said}`,
+    { view: "letter", month: null },
+  );
+}
+
 /** Draws `result` as `view` does, with what the host lets the view do next. */
 async function render(
   result: ToolResult,
@@ -586,6 +619,11 @@ async function render(
   // A view drawn anew replaces the one a lineup still on its way was asked
   // for, beside the list or on stage: that lineup is cancelled too.
   lineupAsked?.abort();
+  // The letter says what it is even when there's no issue to show.
+  if (view === "letter") {
+    await renderLetter(result, direction);
+    return;
+  }
   if (result.isError === true) {
     await show(notice(errorOf(result), "alert"));
     return;

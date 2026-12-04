@@ -4,10 +4,16 @@ import { AppBridge } from "@modelcontextprotocol/ext-apps/app-bridge";
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import { dimension, tokens } from "allthings-brand/src/tokens.ts";
 import * as Contract from "allthings-core/src/contract.ts";
+import {
+  letterAbout,
+  sectionOrder,
+  sectionTitles,
+} from "allthings-core/src/letter.ts";
 import eventDetails from "allthings-core/tests/fixtures/event-details.json" with { type: "json" };
 import speakerDirectory from "allthings-core/tests/fixtures/speakers.json" with { type: "json" };
 import { Schema } from "effect";
 import { JSDOM } from "jsdom";
+import { lumaCalendar } from "../src/links.ts";
 import type { ViewedTool } from "../src/mcp/apps.ts";
 import { viewDocument } from "../src/mcp/views.ts";
 import { axeProblems } from "./support/a11y.ts";
@@ -153,6 +159,58 @@ const guide = Schema.decodeUnknownSync(Contract.Guide)({
     },
   ],
 });
+
+/**
+ * An issue, as get_letter answers it: a sample made up for these tests
+ * from the fixtures' evening and the guide's happenings, never a real
+ * issue's words. Its closing links once to the web and once to something
+ * else, which the view must say as words alone.
+ */
+const sampleLetter = Schema.decodeUnknownSync(Contract.Letter)({
+  month: "2099-01",
+  title: "A sample issue",
+  url: "https://allthings.dev/letter/2099-01",
+  sections: [
+    {
+      key: "evenings",
+      title: "our next evenings",
+      items: [
+        {
+          name: effectNight.name,
+          text: `A sample paragraph on the evening, with [its page](${effectNight.url}).`,
+          url: effectNight.url,
+        },
+      ],
+    },
+    {
+      key: "happenings",
+      title: "worth your time",
+      items: [
+        {
+          name: "React Miami",
+          text: "Two days of React's best speakers.",
+          url: "https://www.reactmiami.com",
+        },
+        {
+          name: "Chain React",
+          text: "The React Native conference.",
+          url: "https://chainreactconf.com",
+        },
+      ],
+    },
+  ],
+  closing:
+    "A sample closing, with [the guide](https://allthings.dev/guide) and [a link that isn't one](javascript:alert%281%29).",
+  approvedOn: "2098-12-28",
+});
+
+/** get_letter's answer before the first issue goes out. */
+const noLetter: CallToolResult = {
+  isError: true,
+  content: [
+    { type: "text", text: "No allthings letter has been published yet." },
+  ],
+};
 
 const result = (value: Record<string, unknown>): CallToolResult => ({
   content: [{ type: "text", text: JSON.stringify(value, null, 2) }],
@@ -2301,6 +2359,254 @@ describe("get_guide's view", () => {
         expect(view.messages).toEqual([
           "Help me plan a trip to React Miami in Miami, Florida, 2099.04.29–30, from San Francisco.",
         ]);
+      } finally {
+        view.window.close();
+      }
+    },
+    slow,
+  );
+});
+
+describe("get_letter's view", () => {
+  test(
+    "sets an issue as the site does: its month, each section under its heading, the closing, and who approved it",
+    async () => {
+      const view = await mount("get_letter", undefined, {
+        offers: { context: true },
+      });
+      try {
+        await view.bridge.sendToolInput({ arguments: {} });
+        await view.bridge.sendToolResult(result(sampleLetter));
+        const { document } = view.window;
+        await until(
+          () => document.querySelector(".letter-page") !== null,
+          "the letter",
+        );
+        expect(text(document.querySelector("h1"))).toBe("A sample issue");
+        expect(text(document.querySelector(".letter-kicker"))).toBe(
+          "the letter · 2099.01",
+        );
+        expect(all(view.window, ".letter-section h2").map(text)).toEqual([
+          "our next evenings",
+          "worth your time",
+        ]);
+        // Each item is its name, linking what it names, then its paragraph.
+        expect(
+          all(view.window, ".letter-item strong a").map((name) =>
+            name.getAttribute("href"),
+          ),
+        ).toEqual([
+          effectNight.url,
+          "https://www.reactmiami.com",
+          "https://chainreactconf.com",
+        ]);
+        expect(text(all(view.window, ".letter-item")[1])).toBe(
+          "React Miami Two days of React's best speakers.",
+        );
+        // A Markdown link to the web is a link; any other is its words.
+        expect(text(document.querySelector(".letter-closing"))).toBe(
+          "A sample closing, with the guide and a link that isn't one.",
+        );
+        expect(
+          all(view.window, ".letter-closing a").map((each) =>
+            each.getAttribute("href"),
+          ),
+        ).toEqual(["https://allthings.dev/guide"]);
+        expect(text(document.querySelector(".letter-colophon"))).toBe(
+          "written by claude · approved by erik 2098.12.28",
+        );
+        expect(all(view.window, ".actions a").map(text)).toEqual([
+          "This letter on allthings.dev",
+          "Every letter",
+          "Subscribe on Luma",
+        ]);
+        expect(await view.axe()).toEqual([]);
+        await until(() => view.contexts.length > 0, "the agent told");
+        expect(view.contexts.at(-1)).toBe(
+          "The reader is reading the allthings letter of 2099.01, “A sample issue”, in the allthings view.",
+        );
+        // Its links open through the host, as every link in the view does.
+        all(view.window, ".letter-item strong a")[1]?.click();
+        await until(() => view.opened.length > 0, "the link to open");
+        // As the frame resolves it.
+        expect(view.opened).toEqual(["https://www.reactmiami.com/"]);
+      } finally {
+        view.window.close();
+      }
+    },
+    slow,
+  );
+
+  test(
+    "before the first issue, says what the letter is, what's in each one, and how to get it",
+    async () => {
+      const view = await mount("get_letter", undefined, {
+        offers: { context: true, message: true },
+      });
+      try {
+        await view.bridge.sendToolInput({ arguments: {} });
+        await view.bridge.sendToolResult(noLetter);
+        const { document } = view.window;
+        await until(
+          () => document.querySelector(".letter-empty") !== null,
+          "the letter's empty state",
+        );
+        expect(text(document.querySelector("h1"))).toBe("the letter");
+        // The site's own words for it, and get_letter's own line.
+        expect(text(document.querySelector(".lead"))).toBe(
+          `${letterAbout.split(". ")[0]}.`,
+        );
+        expect(text(document.querySelector("[role=status]"))).toBe(
+          "No allthings letter has been published yet.",
+        );
+        // Every section an issue may carry, in the letter's order.
+        expect(all(view.window, ".letter-contents li").map(text)).toEqual([
+          ...sectionOrder.map((key) => sectionTitles[key]),
+          "a closing paragraph",
+        ]);
+        expect(await view.axe()).toEqual([]);
+        await until(() => view.contexts.length > 0, "the agent told");
+        expect(view.contexts.at(-1)).toBe(
+          "The reader has the allthings letter open in the allthings view, with no issue to read: No allthings letter has been published yet.",
+        );
+        // How to get the next one: the calendar it goes out to.
+        const subscribe = all(view.window, ".actions a").find(
+          (each) => text(each) === "Subscribe on Luma",
+        );
+        expect(subscribe?.getAttribute("href")).toBe(lumaCalendar);
+        subscribe?.click();
+        await until(() => view.opened.length > 0, "the link to open");
+        expect(view.opened).toEqual([lumaCalendar]);
+        // And, where the host takes messages, the evenings it leads with.
+        all(view.window, ".actions button")
+          .find((each) => text(each) === "Ask for our next evenings")
+          ?.click();
+        await until(() => view.messages.length > 0, "the message");
+        expect(view.messages).toEqual([
+          "What allthings evenings are coming up?",
+        ]);
+      } finally {
+        view.window.close();
+      }
+    },
+    slow,
+  );
+
+  test(
+    "says so when the host answers the letter's question as failed, and offers it again",
+    async () => {
+      const view = await mount("get_letter", undefined, {
+        offers: { message: "failing" },
+      });
+      try {
+        await view.bridge.sendToolInput({ arguments: {} });
+        await view.bridge.sendToolResult(noLetter);
+        const { document } = view.window;
+        await until(
+          () => document.querySelector(".letter-empty") !== null,
+          "the letter's empty state",
+        );
+        const ask = all(view.window, ".actions button").find(
+          (each) => text(each) === "Ask for our next evenings",
+        );
+        ask?.click();
+        await until(() => text(ask) === "The host couldn’t", "the failure");
+        expect(view.messages).toEqual([
+          "What allthings evenings are coming up?",
+        ]);
+        expect(ask?.getAttribute("disabled")).toBeNull();
+        await until(
+          () => text(ask) === "Ask for our next evenings",
+          "the question offered again",
+        );
+      } finally {
+        view.window.close();
+      }
+    },
+    slow,
+  );
+
+  test(
+    "offers to ask only where the host takes messages, and says a result it can't read is one",
+    async () => {
+      const view = await mount("get_letter");
+      try {
+        await view.bridge.sendToolInput({ arguments: { month: "2099-01" } });
+        await view.bridge.sendToolResult(
+          result({ month: "2099-01", title: "Half an issue" }),
+        );
+        const { document } = view.window;
+        await until(
+          () => document.querySelector(".letter-empty") !== null,
+          "the letter's empty state",
+        );
+        expect(text(document.querySelector("[role=status]"))).toBe(
+          "allthings couldn't show this letter.",
+        );
+        expect(text(document.documentElement)).not.toContain("Half an issue");
+        expect(all(view.window, ".actions button")).toEqual([]);
+        expect(await view.axe()).toEqual([]);
+      } finally {
+        view.window.close();
+      }
+    },
+    slow,
+  );
+
+  test(
+    "sketches the letter while it's asked for, by the month the agent writes",
+    async () => {
+      const view = await mount("get_letter");
+      try {
+        const { document } = view.window;
+        const status = () =>
+          text(document.querySelector(".sketch [role=status]"));
+        await until(
+          () => document.querySelector(".sketch") !== null,
+          "a sketch",
+        );
+        expect(status()).toBe("Asking allthings for the letter_");
+        expect(all(view.window, ".sketch-paragraph")).toHaveLength(5);
+        // A month half written says nothing yet; written, it's the month.
+        await view.bridge.sendToolInputPartial({
+          arguments: { month: "2099-0" },
+        });
+        await view.bridge.sendToolInputPartial({
+          arguments: { month: "2099-01" },
+        });
+        await until(
+          () => status() === "Asking allthings for the letter of 2099.01_",
+          "the month the arguments say",
+        );
+        expect(text(document.querySelector("h1"))).toBe("The allthings letter");
+        expect(await view.axe()).toEqual([]);
+        await view.bridge.sendToolInput({ arguments: { month: "2099-01" } });
+        await view.bridge.sendToolResult(result(sampleLetter));
+        await until(
+          () => document.querySelector(".letter-page") !== null,
+          "the letter in its place",
+        );
+        expect(document.querySelector(".sketch")).toBe(null);
+      } finally {
+        view.window.close();
+      }
+    },
+    slow,
+  );
+
+  test(
+    "sketches the latest letter when the arguments, whole, name no month",
+    async () => {
+      const view = await mount("get_letter");
+      try {
+        const { document } = view.window;
+        await view.bridge.sendToolInput({ arguments: {} });
+        await until(
+          () =>
+            text(document.querySelector(".sketch [role=status]")) ===
+            "Asking allthings for the latest letter_",
+          "the latest letter asked for",
+        );
       } finally {
         view.window.close();
       }
