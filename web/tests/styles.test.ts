@@ -118,8 +118,7 @@ test("headlines that wrap follow the reader's root size; figures fitted to a cel
         `(?:^|\\n)${selector.replace(".", "\\.")} \\{[^}]*?font-size: ([^;]+);`,
       ),
     )?.[1];
-  const followed = (size: string) =>
-    `var(--at-font-size-hero-${size}-wrap)`;
+  const followed = (size: string) => `var(--at-font-size-hero-${size}-wrap)`;
   for (const [css, selector, size] of [
     [site, ".lockup-l", "l"],
     [site, ".lockup-m", "m"],
