@@ -1741,10 +1741,6 @@ a.post-author:hover {
   background: var(--at-swatch);
 }
 
-.pairs-scroll {
-  overflow-x: auto;
-}
-
 .pairs .sample {
   display: inline-block;
   min-width: var(--at-space-12);
@@ -1794,14 +1790,6 @@ a.post-author:hover {
 
 .specimen.place {
   color: var(--at-link);
-}
-
-.list-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--at-space-1) var(--at-space-6);
 }
 
 /* Marks */
