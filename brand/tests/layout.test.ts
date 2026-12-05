@@ -120,8 +120,10 @@ describe("the theme's layout", () => {
         `.at-type-${kebab} {\n  font-family: var(--at-font-${role.family});\n  font-size: var(--at-type-${kebab}-size);`,
       );
     }
-    expect(css).toContain("--at-type-lead-size: clamp(22px, 3vw, 30px);");
-    expect(css).toContain("--at-type-body-size: 22px;");
+    expect(css).toContain(
+      "--at-type-lead-size: clamp(1.375rem, calc(3vw * tan(atan2(1rem, 16px))), 1.875rem);",
+    );
+    expect(css).toContain("--at-type-body-size: 1.375rem;");
   });
 
   test("names each breakpoint as a custom media query", () => {
@@ -492,9 +494,9 @@ describe("reading sizes, at the accessibility framework's excellent bar", () => 
     const block = css.slice(css.indexOf(query));
     expect(block).toStartWith(`${query}\n  :root {\n`);
     for (const line of [
-      "--at-type-body-size: 23.9px;",
-      "--at-type-meta-size: 19.5px;",
-      "--at-type-list-name-size: 22.8px;",
+      "--at-type-body-size: 1.49375rem;",
+      "--at-type-meta-size: 1.21875rem;",
+      "--at-type-list-name-size: 1.425rem;",
       "--at-size-date-column: 143.4px;",
     ]) {
       expect(block.slice(0, block.indexOf("\n}\n"))).toContain(line);
@@ -528,5 +530,76 @@ describe("reading sizes, at the accessibility framework's excellent bar", () => 
     expect(sizeAt(22, fluid, 800)).toBe(18);
     expect(sizeAt(72, { viewport: 12 }, 320)).toBe(38.4);
     expect(sizeAt(112, { container: 15.5 }, 320)).toBeNull();
+  });
+});
+
+/**
+ * A CSS length, resolved to pixels at a root text size and a viewport width.
+ * It reads only what the generator emits (numbers with px, rem or vw, `*`,
+ * `calc`, `clamp`, `min`, `tan` and `atan2`) and evaluates none of it as code.
+ */
+function resolve(css: string, rootPx: number, viewportPx: number): number {
+  const pieces = css.match(/-?[\d.]+(?:px|rem|vw)?|[a-z0-9]+\(|[),*]/g) ?? [];
+  let at = 0;
+  const unit = { px: 1, rem: rootPx, vw: viewportPx / 100, "": 1 };
+  const args = (): number[] => {
+    const values = [product()];
+    while (pieces[at] === ",") {
+      at += 1;
+      values.push(product());
+    }
+    at += 1; // the closing parenthesis
+    return values;
+  };
+  const term = (): number => {
+    const token = pieces[at++] ?? "";
+    const number = token.match(/^(-?[\d.]+)(px|rem|vw)?$/);
+    if (number) {
+      return Number(number[1]) * unit[(number[2] ?? "") as keyof typeof unit];
+    }
+    const [first = 0, second = 0, third = 0] = args();
+    switch (token) {
+      case "calc(":
+        return first;
+      case "min(":
+        return Math.min(first, second);
+      case "clamp(":
+        return Math.max(first, Math.min(second, third));
+      case "tan(":
+        return Math.tan(first);
+      case "atan2(":
+        return Math.atan2(first, second);
+      default:
+        throw new Error(`can't resolve ${token} in ${css}`);
+    }
+  };
+  const product = (): number => {
+    let value = term();
+    while (pieces[at] === "*") {
+      at += 1;
+      value *= term();
+    }
+    return value;
+  };
+  return product();
+}
+
+describe("text sizes follow the reader's root size", () => {
+  const lead =
+    themeCss(tokens).match(/--at-type-lead-size: ([^;]+);/)?.[1] ?? "";
+
+  test("keeps the default size at a 16px root", () => {
+    expect(resolve(lead, 16, 900)).toBeCloseTo(27, 5);
+    expect(resolve(lead, 16, 800)).toBeCloseTo(24, 5);
+  });
+
+  test("doubles with the root size, bounds and viewport share alike", () => {
+    for (const viewport of [500, 800, 900, 1200]) {
+      expect(resolve(lead, 32, viewport)).toBeCloseTo(
+        2 * resolve(lead, 16, viewport),
+        5,
+      );
+    }
+    expect(resolve(lead, 32, 900)).toBeCloseTo(54, 5);
   });
 });

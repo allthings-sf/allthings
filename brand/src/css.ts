@@ -41,15 +41,29 @@ function block(selector: string, declarations: ReadonlyArray<string>): string {
 
 /**
  * A length as CSS: its own size, or, for one that narrows with the screen,
- * the clamp or min that narrows it.
+ * the clamp or min that narrows it. Text sizes pass `rem`, so they follow
+ * the size a reader sets in their browser or system (WCAG 1.4.4); every
+ * other length stays in pixels. The browser's default root size is 16px, so
+ * at the default a rem is the pixels it replaces.
  */
-export function length({ px, fluid }: Pick<Dimension, "px" | "fluid">): string {
-  const largest = `${px}px`;
+export function length(
+  { px, fluid }: Pick<Dimension, "px" | "fluid">,
+  rem = false,
+): string {
+  const size = (value: number) => (rem ? `${value / 16}rem` : `${value}px`);
+  const largest = size(px);
   if (fluid === undefined) return largest;
   if ("container" in fluid) return `min(${largest}, ${fluid.container}cqi)`;
+  // A bare vw ignores the root size, so text multiplies its viewport share
+  // by the root's ratio to the default 16px: tan(atan2(a, b)) is the unitless
+  // a / b. The ratio is 1 at the default, so nothing changes there, and the
+  // preferred value grows in step with the bounds when a reader enlarges text.
+  const share = rem
+    ? `calc(${fluid.viewport}vw * tan(atan2(1rem, 16px)))`
+    : `${fluid.viewport}vw`;
   return fluid.min === undefined
-    ? `min(${largest}, ${fluid.viewport}vw)`
-    : `clamp(${fluid.min.value}px, ${fluid.viewport}vw, ${largest})`;
+    ? `min(${largest}, ${share})`
+    : `clamp(${size(fluid.min.value)}, ${share}, ${largest})`;
 }
 
 /**
@@ -184,7 +198,7 @@ export function themeCss(file: TokenFile, textures: Textures = {}): string {
       (name) => `--at-font-${name}: ${fontFamily(file.font[name].$value)};`,
     ),
     ...typeRoles(file).flatMap((role) => [
-      `--at-type-${kebab(role.name)}-size: ${length({ px: role.size, fluid: role.fluid })};`,
+      `--at-type-${kebab(role.name)}-size: ${length({ px: role.size, fluid: role.fluid }, true)};`,
       // Pulls a first line's ink back to the box's edge (text-indent): every face, at every
       // size, starts at one visual left edge (type-metrics.json).
       `--at-type-${kebab(role.name)}-inset: ${role.inset === 0 ? 0 : `-${role.inset}em`};`,
@@ -197,7 +211,7 @@ export function themeCss(file: TokenFile, textures: Textures = {}): string {
       .flatMap((group) =>
         dimensions(file, group).map(
           (token) =>
-            `--at-${kebab(group)}-${kebab(token.name)}: ${length(token)};`,
+            `--at-${kebab(group)}-${kebab(token.name)}: ${length(token, group === "fontSize")};`,
         ),
       ),
     ...measures(file).map(
@@ -224,7 +238,7 @@ export function themeCss(file: TokenFile, textures: Textures = {}): string {
             .filter((role) => role.size < display)
             .map(
               (role) =>
-                `--at-type-${kebab(role.name)}-size: ${length(scaled({ px: role.size, fluid: role.fluid }, factor))};`,
+                `--at-type-${kebab(role.name)}-size: ${length(scaled({ px: role.size, fluid: role.fluid }, factor), true)};`,
             ),
           ...dimensionGroups.flatMap((group) =>
             dimensions(file, group)
@@ -233,7 +247,7 @@ export function themeCss(file: TokenFile, textures: Textures = {}): string {
               )
               .map(
                 (token) =>
-                  `--at-${kebab(group)}-${kebab(token.name)}: ${length(scaled(token, factor))};`,
+                  `--at-${kebab(group)}-${kebab(token.name)}: ${length(scaled(token, factor), group === "fontSize")};`,
               ),
           ),
         ];
