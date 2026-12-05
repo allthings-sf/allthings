@@ -603,11 +603,11 @@ describe("text sizes follow the reader's root size", () => {
     expect(resolve(lead, 32, 900)).toBeCloseTo(54, 5);
   });
 
-  test("offers the root size as a multiple of the default", () => {
-    const ratio =
-      themeCss(tokens).match(/--at-root-ratio: ([^;]+);/)?.[1] ?? "";
-    expect(ratio).toBe("tan(atan2(1rem, 16px))");
-    expect(resolve(ratio, 16, 900)).toBeCloseTo(1, 5);
-    expect(resolve(ratio, 32, 900)).toBeCloseTo(2, 5);
+  test("a headline that can wrap scales only its container share with the root", () => {
+    const wrap =
+      themeCss(tokens).match(/--at-font-size-hero-l-wrap: ([^;]+);/)?.[1] ?? "";
+    expect(wrap).toBe("min(9.75rem, calc(20.3cqi * tan(atan2(1rem, 16px))))");
+    // The rem ceiling is not multiplied a second time.
+    expect(wrap.match(/9\.75rem/g)).toHaveLength(1);
   });
 });

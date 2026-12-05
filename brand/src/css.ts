@@ -209,22 +209,29 @@ export function themeCss(file: TokenFile, textures: Textures = {}): string {
     ...dimensionGroups
       .filter((group) => group !== "breakpoint")
       .flatMap((group) =>
-        dimensions(file, group).map(
-          (token) =>
-            `--at-${kebab(group)}-${kebab(token.name)}: ${length(token, group === "fontSize")};`,
-        ),
+        dimensions(file, group).flatMap((token) => [
+          `--at-${kebab(group)}-${kebab(token.name)}: ${length(token, group === "fontSize")};`,
+          ...(group === "fontSize" &&
+          token.fluid !== undefined &&
+          "container" in token.fluid
+            ? [
+                // The same size for a headline that can wrap: its container
+                // share also follows the reader's root size (WCAG 1.4.4),
+                // as tan(atan2(1rem, 16px)) is that size over the default
+                // 16px, 1 at the default and 2 at 32px. Its rem ceiling
+                // already follows the root, so only the share takes the
+                // ratio. A figure fitted to its cell uses the plain token:
+                // a bigger figure would overrun the cell.
+                `--at-font-size-${kebab(token.name)}-wrap: min(${token.px / 16}rem, calc(${token.fluid.container}cqi * tan(atan2(1rem, 16px))));`,
+              ]
+            : []),
+        ]),
       ),
     ...measures(file).map(
       (measure) =>
         `--at-measure-${kebab(measure.name)}: ${measure.characters}ch;`,
     ),
     `--at-cursor-blink: ${file.motion.cursorBlink.$value.value}ms;`,
-    // The reader's root size as a multiple of the default 16px: 1 at the
-    // default, 2 at 32px. A headline sized in a share of its container
-    // (cqi) multiplies by it where the headline can wrap, so it follows the
-    // reader's setting (WCAG 1.4.4); a figure fitted to its cell does not,
-    // because a bigger figure would overrun the cell.
-    "--at-root-ratio: tan(atan2(1rem, 16px));",
   ]);
   // What grows on a 1x desktop display: the text people read, and the
   // lengths that hold it. Headlines and marks, from the display size up, are

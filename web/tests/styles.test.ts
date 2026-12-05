@@ -119,7 +119,7 @@ test("headlines that wrap follow the reader's root size; figures fitted to a cel
       ),
     )?.[1];
   const followed = (size: string) =>
-    `calc(var(--at-font-size-hero-${size}) * var(--at-root-ratio))`;
+    `var(--at-font-size-hero-${size}-wrap)`;
   for (const [css, selector, size] of [
     [site, ".lockup-l", "l"],
     [site, ".lockup-m", "m"],
@@ -220,7 +220,7 @@ describe.each(stylesheets)("%s", (sheet, css) => {
     // inline code in mono a tenth smaller than the text it sits in.
     const token = String.raw`var\(--at-(?:type-[a-z-]+-size|font-size-[a-z0-9-]+)\)`;
     const allowed = new RegExp(
-      `^(?:${token}|calc\\(${token} \\* (?:[1-9][0-9]*(?:\\.[0-9]+)?|var\\(--at-root-ratio\\))\\)|min\\(\\s*${token},\\s*calc\\(${token} \\* (?:[1-9][0-9]*(?:\\.[0-9]+)?)\\)\\s*\\)|inherit|1em)$`,
+      `^(?:${token}|calc\\(${token} \\* (?:[1-9][0-9]*(?:\\.[0-9]+)?)\\)|min\\(\\s*${token},\\s*calc\\(${token} \\* (?:[1-9][0-9]*(?:\\.[0-9]+)?)\\)\\s*\\)|inherit|1em)$`,
     );
     const rules = [
       ...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g),
