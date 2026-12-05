@@ -121,7 +121,7 @@ describe("the theme's layout", () => {
       );
     }
     expect(css).toContain(
-      "--at-type-lead-size: clamp(1.375rem, calc(3vw + 0.25rem), 1.875rem);",
+      "--at-type-lead-size: clamp(1.375rem, calc(3vw + (1rem - 16px)), 1.875rem);",
     );
     expect(css).toContain("--at-type-body-size: 1.375rem;");
   });
