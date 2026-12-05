@@ -842,6 +842,18 @@ main > section,
   gap: var(--at-space-12);
 }
 
+/* A person's page gives the bio and talks eight of the twelve columns: at
+   seven, a two-line talk title and a short bio held the page's lines near 49
+   characters. :where() keeps this at the specificity of the rules above, so
+   the narrow-screen stacking below still wins. */
+:where(.person-page) > .about-head {
+  grid-column: span 4;
+}
+
+:where(.person-page) > .about-parts {
+  grid-column: span 8 / -1;
+}
+
 /* About: the lockup and the two sentences hold still beside its parts,
    as the evenings index's title does beside its lists. */
 

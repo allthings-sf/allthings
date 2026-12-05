@@ -830,8 +830,8 @@
   "measure": {
     "$type": "number",
     "prose": {
-      "$value": 63,
-      "$description": "Characters to a line of reading copy: descriptions, bios, posts and prose."
+      "$value": 56,
+      "$description": "Characters to a line of reading copy: descriptions, bios, posts and prose. A ch is the width of a zero, wider than the average letter, so 56ch sets about 77 characters a line, under the 80 a reader's eye tracks."
     },
     "lead": {
       "$value": 36,
