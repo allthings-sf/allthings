@@ -1128,6 +1128,40 @@ function PostAvatar({
  * links to the post itself. Text only, as it was posted: no embed, no
  * script, nothing loaded from the platform.
  */
+/** The most words a paragraph of a post holds before its typed lines become paragraphs of their own. */
+const postParagraphWords = 45;
+
+const wordCount = (text: string): number =>
+  text.split(/\s+/).filter((word) => word !== "").length;
+
+/**
+ * A post's paragraphs: a blank line starts one. A paragraph over
+ * `postParagraphWords` words, typed as one line per thought, is cut at its
+ * line breaks into runs of at most that many words, so no single block of
+ * reading copy is a wall. Shorter paragraphs keep their line breaks as posted.
+ */
+export const postParagraphs = (text: string): string[] =>
+  text
+    .split(/\r?\n[^\S\r\n]*(?:\r?\n[^\S\r\n]*)+/)
+    .filter((paragraph) => paragraph.trim() !== "")
+    .flatMap((paragraph) => {
+      if (wordCount(paragraph) <= postParagraphWords) return [paragraph];
+      const runs: string[] = [];
+      let run: string[] = [];
+      for (const line of paragraph.split(/\r?\n/)) {
+        if (
+          run.length > 0 &&
+          wordCount([...run, line].join("\n")) > postParagraphWords
+        ) {
+          runs.push(run.join("\n"));
+          run = [];
+        }
+        run.push(line);
+      }
+      runs.push(run.join("\n"));
+      return runs;
+    });
+
 function PostEntry({
   post,
   images,
@@ -1159,14 +1193,11 @@ function PostEntry({
             </span>
           )}
         </p>
-        {post.text
-          .split(/\r?\n[^\S\r\n]*(?:\r?\n[^\S\r\n]*)+/)
-          .filter((paragraph) => paragraph.trim() !== "")
-          .map((paragraph) => (
-            <p class="post-text" safe>
-              {paragraph}
-            </p>
-          ))}
+        {postParagraphs(post.text).map((paragraph) => (
+          <p class="post-text" safe>
+            {paragraph}
+          </p>
+        ))}
         {post.image !== null && hasSource(post.image, images) ? (
           <Photo photo={post.image} mode={images} sizes={postPhotoSizes} />
         ) : (

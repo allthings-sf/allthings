@@ -131,6 +131,9 @@ describe("the theme's layout", () => {
       expect(css).toContain(
         `@custom-media --at-below-${name} (max-width: ${px - 0.02}px);`,
       );
+      expect(css).toContain(
+        `@custom-media --at-below-${name}-text (max-width: ${(px - 0.02) / 16}em);`,
+      );
     }
   });
 });
