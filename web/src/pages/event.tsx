@@ -1131,6 +1131,10 @@ function PostAvatar({
 /** The most words a paragraph of a post holds before its typed lines become paragraphs of their own. */
 const postParagraphWords = 45;
 
+/** The space after a sentence's end, but not after an abbreviation such as "Dr." or "e.g.". */
+const abbreviationSafeSentenceEnd =
+  /(?<=[.!?])(?<!\b(?:Dr|Mr|Mrs|Ms|Prof|St|Jr|Sr|vs|e\.g|i\.e)\.)\s+/;
+
 const wordCount = (text: string): number =>
   text.split(/\s+/).filter((word) => word !== "").length;
 
@@ -1149,18 +1153,14 @@ export const postParagraphs = (text: string): string[] =>
       if (wordCount(paragraph) <= postParagraphWords) return [paragraph];
       // Units to pack: each typed line, and a line that is itself too long is
       // cut at the ends of its sentences (joined by a space, not a break).
-      const units = paragraph
-        .split(/\r?\n/)
-        .flatMap((line) =>
-          wordCount(line) <= postParagraphWords
-            ? [{ text: line, joint: "\n" }]
-            : line
-                .split(/(?<=[.!?])\s+/)
-                .map((piece, index) => ({
-                  text: piece,
-                  joint: index === 0 ? "\n" : " ",
-                })),
-        );
+      const units = paragraph.split(/\r?\n/).flatMap((line) =>
+        wordCount(line) <= postParagraphWords
+          ? [{ text: line, joint: "\n" }]
+          : line.split(abbreviationSafeSentenceEnd).map((piece, index) => ({
+              text: piece,
+              joint: index === 0 ? "\n" : " ",
+            })),
+      );
       const runs: string[] = [];
       let run = "";
       let words = 0;

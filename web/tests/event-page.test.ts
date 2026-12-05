@@ -1171,6 +1171,13 @@ describe("posts about the evening", () => {
     }
   });
 
+  test("do not cut a long line after an abbreviation", () => {
+    const first = `${"word ".repeat(29).trim()}.`;
+    const second = `${"word ".repeat(14).trim()} Dr. Rivera ${"word ".repeat(4).trim()}.`;
+    const paragraphs = postParagraphs(`${first} ${second}`);
+    expect(paragraphs).toEqual([first, second]);
+  });
+
   test("show the blank avatar for an author without one", () => {
     const html = render(event({ posts: [bluesky] }));
     expect(html).toMatch(
