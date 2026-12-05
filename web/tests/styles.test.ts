@@ -107,6 +107,36 @@ const settingLeadingOn = (css: string, className: string) => {
   );
 };
 
+test("headlines that wrap follow the reader's root size; figures fitted to a cell do not", () => {
+  // A hero size is a share of its container, which ignores the root size
+  // (WCAG 1.4.4). A headline that wraps multiplies it by the root's ratio to
+  // 16px so it grows with the reader's setting; a figure on one line, sized
+  // to fill its cell, would overrun the cell if it grew.
+  const declaration = (css: string, selector: string) =>
+    css.match(
+      new RegExp(
+        `(?:^|\\n)${selector.replace(".", "\\.")} \\{[^}]*?font-size: ([^;]+);`,
+      ),
+    )?.[1];
+  const followed = (size: string) => `var(--at-font-size-hero-${size}-wrap)`;
+  for (const [css, selector, size] of [
+    [site, ".lockup-l", "l"],
+    [site, ".lockup-m", "m"],
+    [site, ".lockup-s", "s"],
+    [site, ".brief-lockup", "l"],
+    [site, ".brief-lockup-name", "s"],
+    [depth, ".depth-statement", "m"],
+  ] as const) {
+    expect([selector, declaration(css, selector)]).toEqual([
+      selector,
+      followed(size),
+    ]);
+  }
+  expect(declaration(site, ".figures-band dd")).toBe(
+    "calc(var(--at-font-size-hero-l) * 1.45)",
+  );
+});
+
 test("site.css gives wrapped headings, buttons and talk rows room between lines", () => {
   // The accessibility framework's excellent bar: headings 1.1 to 1.3, body
   // 1.5 to 1.75. A talk's title, evening and parts run to two or three lines
