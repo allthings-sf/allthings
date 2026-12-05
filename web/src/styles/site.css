@@ -1175,7 +1175,9 @@ a:hover .talk-title {
   font-weight: 700;
   font-stretch: 75%;
   text-indent: var(--at-type-label-inset);
-  line-height: 1;
+  /* A line box under the glyph's own height lets the glyph run past it, by
+     more than a pixel once a reader doubles the text size. */
+  line-height: 1.1;
   letter-spacing: -0.01em;
   text-transform: uppercase;
 }
