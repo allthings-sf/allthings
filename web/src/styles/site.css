@@ -137,7 +137,10 @@ main {
   font-stretch: 112%;
   text-indent: var(--at-type-wordmark-inset);
   letter-spacing: -0.03em;
-  line-height: 1;
+  /* The header's mark is a flex row, so its slash is a box of its own; a
+     line box under the glyph's own height lets the glyph run past it, by
+     more than a pixel once a reader doubles the text size. */
+  line-height: 1.1;
   text-decoration: none;
   white-space: nowrap;
 }
