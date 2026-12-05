@@ -1158,6 +1158,19 @@ describe("posts about the evening", () => {
     }
   });
 
+  test("keep the typed line break before a long line cut at its sentences", () => {
+    const sentence = (n: number) =>
+      `Sentence ${n} ${"word ".repeat(9).trim()}.`;
+    const long = [1, 2, 3, 4, 5, 6].map(sentence).join(" ");
+    const typed = `Intro.\n${long}`;
+    const paragraphs = postParagraphs(typed);
+    expect(paragraphs[0]?.startsWith("Intro.\nSentence 1 ")).toBe(true);
+    expect(paragraphs.length).toBeGreaterThan(1);
+    for (const paragraph of paragraphs) {
+      expect(paragraph.split(/\s+/).length).toBeLessThanOrEqual(45);
+    }
+  });
+
   test("show the blank avatar for an author without one", () => {
     const html = render(event({ posts: [bluesky] }));
     expect(html).toMatch(

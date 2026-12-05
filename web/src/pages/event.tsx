@@ -1156,7 +1156,10 @@ export const postParagraphs = (text: string): string[] =>
             ? [{ text: line, joint: "\n" }]
             : line
                 .split(/(?<=[.!?])\s+/)
-                .map((piece) => ({ text: piece, joint: " " })),
+                .map((piece, index) => ({
+                  text: piece,
+                  joint: index === 0 ? "\n" : " ",
+                })),
         );
       const runs: string[] = [];
       let run = "";
