@@ -534,14 +534,27 @@ describe("reading sizes, at the accessibility framework's excellent bar", () => 
 });
 
 /**
- * A CSS length, resolved to pixels at a root text size and a viewport width.
- * It reads only what the generator emits (numbers with px, rem or vw, `*`,
- * `calc`, `clamp`, `min`, `tan` and `atan2`) and evaluates none of it as code.
+ * A CSS length, resolved to pixels at a root text size, a viewport width and
+ * a container width. It reads only what the generator emits (numbers with px,
+ * rem, vw or cqi, `*`, `calc`, `clamp`, `min`, `tan` and `atan2`) and
+ * evaluates none of it as code.
  */
-function resolve(css: string, rootPx: number, viewportPx: number): number {
-  const pieces = css.match(/-?[\d.]+(?:px|rem|vw)?|[a-z0-9]+\(|[),*]/g) ?? [];
+function resolve(
+  css: string,
+  rootPx: number,
+  viewportPx: number,
+  containerPx = viewportPx,
+): number {
+  const pieces =
+    css.match(/-?[\d.]+(?:px|rem|vw|cqi)?|[a-z0-9]+\(|[),*]/g) ?? [];
   let at = 0;
-  const unit = { px: 1, rem: rootPx, vw: viewportPx / 100, "": 1 };
+  const unit = {
+    px: 1,
+    rem: rootPx,
+    vw: viewportPx / 100,
+    cqi: containerPx / 100,
+    "": 1,
+  };
   const args = (): number[] => {
     const values = [product()];
     while (pieces[at] === ",") {
@@ -553,7 +566,7 @@ function resolve(css: string, rootPx: number, viewportPx: number): number {
   };
   const term = (): number => {
     const token = pieces[at++] ?? "";
-    const number = token.match(/^(-?[\d.]+)(px|rem|vw)?$/);
+    const number = token.match(/^(-?[\d.]+)(px|rem|vw|cqi)?$/);
     if (number) {
       return Number(number[1]) * unit[(number[2] ?? "") as keyof typeof unit];
     }
@@ -601,5 +614,19 @@ describe("text sizes follow the reader's root size", () => {
       );
     }
     expect(resolve(lead, 32, 900)).toBeCloseTo(54, 5);
+  });
+
+  test("scales a share of the container the same way", () => {
+    const hero =
+      themeCss(tokens).match(/--at-font-size-hero-l: ([^;]+);/)?.[1] ?? "";
+    expect(hero).toContain("cqi * tan(atan2(1rem, 16px))");
+    for (const container of [320, 532, 900]) {
+      expect(resolve(hero, 32, 1280, container)).toBeCloseTo(
+        2 * resolve(hero, 16, 1280, container),
+        5,
+      );
+    }
+    expect(resolve(hero, 16, 1280, 532)).toBeCloseTo(108, 0);
+    expect(resolve(hero, 32, 1280, 532)).toBeCloseTo(216, 0);
   });
 });
