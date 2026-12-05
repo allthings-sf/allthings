@@ -53,18 +53,14 @@ export function length(
   const size = (value: number) => (rem ? `${value / 16}rem` : `${value}px`);
   const largest = size(px);
   if (fluid === undefined) return largest;
-  // A bare vw or cqi ignores the root size, so text multiplies its share of
-  // the viewport or container by the root's ratio to the default 16px:
-  // tan(atan2(a, b)) is the unitless a / b. The ratio is 1 at the default, so
-  // nothing changes there, and the preferred value grows in step with the
-  // bounds when a reader enlarges text.
-  const followRoot = (amount: number, unit: "vw" | "cqi") =>
-    rem
-      ? `calc(${amount}${unit} * tan(atan2(1rem, 16px)))`
-      : `${amount}${unit}`;
-  if ("container" in fluid)
-    return `min(${largest}, ${followRoot(fluid.container, "cqi")})`;
-  const share = followRoot(fluid.viewport, "vw");
+  if ("container" in fluid) return `min(${largest}, ${fluid.container}cqi)`;
+  // A bare vw ignores the root size, so text multiplies its viewport share
+  // by the root's ratio to the default 16px: tan(atan2(a, b)) is the unitless
+  // a / b. The ratio is 1 at the default, so nothing changes there, and the
+  // preferred value grows in step with the bounds when a reader enlarges text.
+  const share = rem
+    ? `calc(${fluid.viewport}vw * tan(atan2(1rem, 16px)))`
+    : `${fluid.viewport}vw`;
   return fluid.min === undefined
     ? `min(${largest}, ${share})`
     : `clamp(${size(fluid.min.value)}, ${share}, ${largest})`;
@@ -223,6 +219,12 @@ export function themeCss(file: TokenFile, textures: Textures = {}): string {
         `--at-measure-${kebab(measure.name)}: ${measure.characters}ch;`,
     ),
     `--at-cursor-blink: ${file.motion.cursorBlink.$value.value}ms;`,
+    // The reader's root size as a multiple of the default 16px: 1 at the
+    // default, 2 at 32px. A headline sized in a share of its container
+    // (cqi) multiplies by it where the headline can wrap, so it follows the
+    // reader's setting (WCAG 1.4.4); a figure fitted to its cell does not,
+    // because a bigger figure would overrun the cell.
+    "--at-root-ratio: tan(atan2(1rem, 16px));",
   ]);
   // What grows on a 1x desktop display: the text people read, and the
   // lengths that hold it. Headlines and marks, from the display size up, are

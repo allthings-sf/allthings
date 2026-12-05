@@ -490,15 +490,15 @@ main > section,
 }
 
 .lockup-l {
-  font-size: var(--at-font-size-hero-l);
+  font-size: calc(var(--at-font-size-hero-l) * var(--at-root-ratio));
 }
 
 .lockup-m {
-  font-size: var(--at-font-size-hero-m);
+  font-size: calc(var(--at-font-size-hero-m) * var(--at-root-ratio));
 }
 
 .lockup-s {
-  font-size: var(--at-font-size-hero-s);
+  font-size: calc(var(--at-font-size-hero-s) * var(--at-root-ratio));
   line-height: 1.1;
   letter-spacing: -0.035em;
 }
@@ -2279,7 +2279,7 @@ th {
 }
 
 .brief-lockup {
-  font-size: var(--at-font-size-hero-l);
+  font-size: calc(var(--at-font-size-hero-l) * var(--at-root-ratio));
   font-weight: 800;
   font-stretch: 112%;
   text-indent: var(--at-type-event-lockup-inset);
@@ -2289,7 +2289,7 @@ th {
 }
 
 .brief-lockup-name {
-  font-size: var(--at-font-size-hero-s);
+  font-size: calc(var(--at-font-size-hero-s) * var(--at-root-ratio));
   line-height: 0.95;
   letter-spacing: -0.03em;
 }
