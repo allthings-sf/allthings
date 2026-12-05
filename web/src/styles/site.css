@@ -687,6 +687,23 @@ main > section,
   font-size: calc(var(--at-font-size-hero-l) * 1.45);
 }
 
+/* The figures keep four columns and their fit-to-cell numerals at the
+   default text size. As the reader's text grows, the band drops to two
+   columns where the numerals no longer fit four: the em query holds below
+   the same width at the default size, and below twice that at 200 percent
+   text, so it follows the text size and not the window alone. */
+@media (--at-below-l-text) {
+  .figures-band dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: var(--at-space-6);
+  }
+
+  .figures-band dl > div:nth-child(odd) {
+    border-left: 0;
+    padding-left: 0;
+  }
+}
+
 /* The two sentences, in the statement role, one line each at desktop
    widths (the statement measure); beside the lists on home, at the top of
    the head on /about. */
@@ -2018,16 +2035,6 @@ th {
 
   .slash-grid-dated li:nth-child(n + 16) {
     display: none;
-  }
-
-  .figures-band dl {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    row-gap: var(--at-space-6);
-  }
-
-  .figures-band dl > div:nth-child(odd) {
-    border-left: 0;
-    padding-left: 0;
   }
 
   .lists.two,

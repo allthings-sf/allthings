@@ -122,9 +122,23 @@ export function scaled(
  */
 export const belowWidth = (px: number): string => `(max-width: ${px - 0.02}px)`;
 
+/**
+ * The same condition in em, which a media query reads against the reader's
+ * browser text size rather than the window alone: at the default 16px it
+ * holds exactly where `belowWidth` does, and at 200 percent text it holds
+ * up to twice the width, so a layout that needs room for its type steps down
+ * as the text grows.
+ */
+export const belowWidthInText = (px: number): string =>
+  `(max-width: ${(px - 0.02) / 16}em)`;
+
 /** The custom media query that holds below `breakpoint`, such as `--at-below-l`. */
 export const belowBreakpoint = (breakpoint: string): string =>
   `--at-below-${kebab(breakpoint)}`;
+
+/** Its text-size counterpart, such as `--at-below-l-text`. */
+export const belowBreakpointInText = (breakpoint: string): string =>
+  `${belowBreakpoint(breakpoint)}-text`;
 
 /**
  * Expands the custom media queries a stylesheet defines with
@@ -279,10 +293,10 @@ export function themeCss(file: TokenFile, textures: Textures = {}): string {
         ];
   // Media queries can't read custom properties, so breakpoints are custom
   // media queries, which the build expands (expandCustomMedia).
-  const breakpoints = dimensions(file, "breakpoint").map(
-    (breakpoint) =>
-      `@custom-media ${belowBreakpoint(breakpoint.name)} ${belowWidth(breakpoint.px)};`,
-  );
+  const breakpoints = dimensions(file, "breakpoint").flatMap((breakpoint) => [
+    `@custom-media ${belowBreakpoint(breakpoint.name)} ${belowWidth(breakpoint.px)};`,
+    `@custom-media ${belowBreakpointInText(breakpoint.name)} ${belowWidthInText(breakpoint.px)};`,
+  ]);
   const [light, dark] = modes;
   const themes = [
     block(
