@@ -1154,19 +1154,21 @@ export const postParagraphs = (text: string): string[] =>
         .flatMap((line) =>
           wordCount(line) <= postParagraphWords
             ? [{ text: line, joint: "\n" }]
-            : line.split(/(?<=[.!?])\s+/).map((text) => ({ text, joint: " " })),
+            : line
+                .split(/(?<=[.!?])\s+/)
+                .map((piece) => ({ text: piece, joint: " " })),
         );
       const runs: string[] = [];
       let run = "";
       let words = 0;
-      for (const { text, joint } of units) {
-        const size = wordCount(text);
+      for (const { text: unit, joint } of units) {
+        const size = wordCount(unit);
         if (run !== "" && words + size > postParagraphWords) {
           runs.push(run);
           run = "";
           words = 0;
         }
-        run = run === "" ? text : `${run}${joint}${text}`;
+        run = run === "" ? unit : `${run}${joint}${unit}`;
         words += size;
       }
       runs.push(run);
