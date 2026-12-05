@@ -216,7 +216,7 @@
           "unit": "px"
         },
         "fontWeight": 500,
-        "lineHeight": 1.25,
+        "lineHeight": 1.5,
         "letterSpacing": {
           "value": -0.3,
           "unit": "px"
@@ -830,7 +830,7 @@
   "measure": {
     "$type": "number",
     "prose": {
-      "$value": 68,
+      "$value": 63,
       "$description": "Characters to a line of reading copy: descriptions, bios, posts and prose."
     },
     "lead": {

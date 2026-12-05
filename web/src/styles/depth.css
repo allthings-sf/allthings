@@ -199,7 +199,7 @@
   font-weight: 800;
   font-stretch: 112%;
   text-indent: var(--at-type-event-lockup-inset);
-  line-height: 0.92;
+  line-height: 1.1;
   letter-spacing: -0.04em;
   text-wrap: balance;
 }

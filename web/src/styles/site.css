@@ -484,7 +484,7 @@ main > section,
   font-weight: 800;
   font-stretch: 112%;
   text-indent: var(--at-type-event-lockup-inset);
-  line-height: 0.84;
+  line-height: 1.1;
   letter-spacing: -0.045em;
   overflow-wrap: break-word;
 }
@@ -499,7 +499,7 @@ main > section,
 
 .lockup-s {
   font-size: var(--at-font-size-hero-s);
-  line-height: 0.92;
+  line-height: 1.1;
   letter-spacing: -0.035em;
 }
 
@@ -1120,7 +1120,7 @@ a:hover .talk-title {
   font-weight: 800;
   font-stretch: 112%;
   text-indent: var(--at-type-event-lockup-inset);
-  line-height: 0.9;
+  line-height: 1.1;
   letter-spacing: -0.04em;
   overflow-wrap: break-word;
 }
@@ -1465,7 +1465,7 @@ a:hover .talk-title {
 
 .event-about > * + *,
 .note > * + * {
-  margin-top: var(--at-space-3);
+  margin-top: var(--at-space-5);
 }
 
 .event-about :is(ul, ol) {
