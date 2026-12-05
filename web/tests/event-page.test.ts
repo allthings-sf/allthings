@@ -27,6 +27,7 @@ import {
   inHostOrder,
   notFoundPage,
   openFloorLine,
+  postParagraphs,
 } from "../src/pages/event.tsx";
 import { fullDate, timeRange } from "../src/pages/time.ts";
 import type { ImageMode } from "../src/pages/picture.tsx";
@@ -1127,6 +1128,22 @@ describe("posts about the evening", () => {
       '<p class="post-text">Thanks, CodeRabbit!\nSee you next time.</p>',
     );
     expect(html).toContain("<span> on Bluesky</span>");
+  });
+
+  test("cut a long post typed one line per thought into paragraphs of at most 45 words", () => {
+    const line = (n: number) => `Line ${n} ${"word ".repeat(18).trim()}`;
+    const typed = [1, 2, 3, 4, 5].map(line).join("\n");
+    const paragraphs = postParagraphs(typed);
+    expect(paragraphs.length).toBeGreaterThan(1);
+    expect(paragraphs.join("\n")).toBe(typed);
+    for (const paragraph of paragraphs) {
+      expect(paragraph.split(/\s+/).length).toBeLessThanOrEqual(45);
+    }
+    // Short posts keep their line breaks as posted, and blank lines still split.
+    expect(postParagraphs("Thanks, CodeRabbit!\nSee you next time.")).toEqual([
+      "Thanks, CodeRabbit!\nSee you next time.",
+    ]);
+    expect(postParagraphs("One.\n\nTwo.")).toEqual(["One.", "Two."]);
   });
 
   test("show the blank avatar for an author without one", () => {
