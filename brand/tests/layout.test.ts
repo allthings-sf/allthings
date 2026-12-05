@@ -533,20 +533,55 @@ describe("reading sizes, at the accessibility framework's excellent bar", () => 
   });
 });
 
-/** A CSS length, resolved to pixels at a root text size and a viewport width. */
+/**
+ * A CSS length, resolved to pixels at a root text size and a viewport width.
+ * It reads only what the generator emits (numbers with px, rem or vw, `*`,
+ * `calc`, `clamp`, `min`, `tan` and `atan2`) and evaluates none of it as code.
+ */
 function resolve(css: string, rootPx: number, viewportPx: number): number {
-  const js = css
-    .replace(/(-?[\d.]+)rem/g, (_, n) => `(${n}*${rootPx})`)
-    .replace(/(-?[\d.]+)vw/g, (_, n) => `(${n}*${viewportPx}/100)`)
-    .replace(/(-?[\d.]+)px/g, "($1)")
-    .replace(/\bcalc\(/g, "(")
-    .replace(/\bclamp\(/g, "__clamp(")
-    .replace(/\bmin\(/g, "Math.min(")
-    .replace(/\btan\(/g, "Math.tan(")
-    .replace(/\batan2\(/g, "Math.atan2(");
-  const __clamp = (low: number, value: number, high: number) =>
-    Math.max(low, Math.min(value, high));
-  return new Function("__clamp", `return ${js};`)(__clamp) as number;
+  const pieces = css.match(/-?[\d.]+(?:px|rem|vw)?|[a-z0-9]+\(|[),*]/g) ?? [];
+  let at = 0;
+  const unit = { px: 1, rem: rootPx, vw: viewportPx / 100, "": 1 };
+  const args = (): number[] => {
+    const values = [product()];
+    while (pieces[at] === ",") {
+      at += 1;
+      values.push(product());
+    }
+    at += 1; // the closing parenthesis
+    return values;
+  };
+  const term = (): number => {
+    const token = pieces[at++] ?? "";
+    const number = token.match(/^(-?[\d.]+)(px|rem|vw)?$/);
+    if (number) {
+      return Number(number[1]) * unit[(number[2] ?? "") as keyof typeof unit];
+    }
+    const [first = 0, second = 0, third = 0] = args();
+    switch (token) {
+      case "calc(":
+        return first;
+      case "min(":
+        return Math.min(first, second);
+      case "clamp(":
+        return Math.max(first, Math.min(second, third));
+      case "tan(":
+        return Math.tan(first);
+      case "atan2(":
+        return Math.atan2(first, second);
+      default:
+        throw new Error(`can't resolve ${token} in ${css}`);
+    }
+  };
+  const product = (): number => {
+    let value = term();
+    while (pieces[at] === "*") {
+      at += 1;
+      value *= term();
+    }
+    return value;
+  };
+  return product();
 }
 
 describe("text sizes follow the reader's root size", () => {
