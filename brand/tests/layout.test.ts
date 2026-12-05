@@ -121,7 +121,7 @@ describe("the theme's layout", () => {
       );
     }
     expect(css).toContain(
-      "--at-type-lead-size: clamp(1.375rem, calc(3vw + (1rem - 16px)), 1.875rem);",
+      "--at-type-lead-size: clamp(1.375rem, calc(3vw * tan(atan2(1rem, 16px))), 1.875rem);",
     );
     expect(css).toContain("--at-type-body-size: 1.375rem;");
   });
@@ -530,5 +530,41 @@ describe("reading sizes, at the accessibility framework's excellent bar", () => 
     expect(sizeAt(22, fluid, 800)).toBe(18);
     expect(sizeAt(72, { viewport: 12 }, 320)).toBe(38.4);
     expect(sizeAt(112, { container: 15.5 }, 320)).toBeNull();
+  });
+});
+
+/** A CSS length, resolved to pixels at a root text size and a viewport width. */
+function resolve(css: string, rootPx: number, viewportPx: number): number {
+  const js = css
+    .replace(/(-?[\d.]+)rem/g, (_, n) => `(${n}*${rootPx})`)
+    .replace(/(-?[\d.]+)vw/g, (_, n) => `(${n}*${viewportPx}/100)`)
+    .replace(/(-?[\d.]+)px/g, "($1)")
+    .replace(/\bcalc\(/g, "(")
+    .replace(/\bclamp\(/g, "__clamp(")
+    .replace(/\bmin\(/g, "Math.min(")
+    .replace(/\btan\(/g, "Math.tan(")
+    .replace(/\batan2\(/g, "Math.atan2(");
+  const __clamp = (low: number, value: number, high: number) =>
+    Math.max(low, Math.min(value, high));
+  return new Function("__clamp", `return ${js};`)(__clamp) as number;
+}
+
+describe("text sizes follow the reader's root size", () => {
+  const lead =
+    themeCss(tokens).match(/--at-type-lead-size: ([^;]+);/)?.[1] ?? "";
+
+  test("keeps the default size at a 16px root", () => {
+    expect(resolve(lead, 16, 900)).toBeCloseTo(27, 5);
+    expect(resolve(lead, 16, 800)).toBeCloseTo(24, 5);
+  });
+
+  test("doubles with the root size, bounds and viewport share alike", () => {
+    for (const viewport of [500, 800, 900, 1200]) {
+      expect(resolve(lead, 32, viewport)).toBeCloseTo(
+        2 * resolve(lead, 16, viewport),
+        5,
+      );
+    }
+    expect(resolve(lead, 32, 900)).toBeCloseTo(54, 5);
   });
 });

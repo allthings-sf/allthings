@@ -54,11 +54,12 @@ export function length(
   const largest = size(px);
   if (fluid === undefined) return largest;
   if ("container" in fluid) return `min(${largest}, ${fluid.container}cqi)`;
-  // A bare vw ignores the root size, so text adds the root's growth past its
-  // default 16px: zero at the default, and the preferred value then grows with
-  // the reader's setting too.
+  // A bare vw ignores the root size, so text multiplies its viewport share
+  // by the root's ratio to the default 16px: tan(atan2(a, b)) is the unitless
+  // a / b. The ratio is 1 at the default, so nothing changes there, and the
+  // preferred value grows in step with the bounds when a reader enlarges text.
   const share = rem
-    ? `calc(${fluid.viewport}vw + (1rem - 16px))`
+    ? `calc(${fluid.viewport}vw * tan(atan2(1rem, 16px)))`
     : `${fluid.viewport}vw`;
   return fluid.min === undefined
     ? `min(${largest}, ${share})`
