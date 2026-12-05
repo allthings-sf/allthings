@@ -1136,8 +1136,9 @@ const wordCount = (text: string): number =>
 
 /**
  * A post's paragraphs: a blank line starts one. A paragraph over
- * `postParagraphWords` words, typed as one line per thought, is cut at its
- * line breaks into runs of at most that many words, so no single block of
+ * `postParagraphWords` words is cut at its typed line breaks (and, for a line
+ * that is itself too long, at the ends of its sentences) into runs of at most
+ * that many words, so no single block of
  * reading copy is a wall. Shorter paragraphs keep their line breaks as posted.
  */
 export const postParagraphs = (text: string): string[] =>
@@ -1146,19 +1147,29 @@ export const postParagraphs = (text: string): string[] =>
     .filter((paragraph) => paragraph.trim() !== "")
     .flatMap((paragraph) => {
       if (wordCount(paragraph) <= postParagraphWords) return [paragraph];
+      // Units to pack: each typed line, and a line that is itself too long is
+      // cut at the ends of its sentences (joined by a space, not a break).
+      const units = paragraph
+        .split(/\r?\n/)
+        .flatMap((line) =>
+          wordCount(line) <= postParagraphWords
+            ? [{ text: line, joint: "\n" }]
+            : line.split(/(?<=[.!?])\s+/).map((text) => ({ text, joint: " " })),
+        );
       const runs: string[] = [];
-      let run: string[] = [];
-      for (const line of paragraph.split(/\r?\n/)) {
-        if (
-          run.length > 0 &&
-          wordCount([...run, line].join("\n")) > postParagraphWords
-        ) {
-          runs.push(run.join("\n"));
-          run = [];
+      let run = "";
+      let words = 0;
+      for (const { text, joint } of units) {
+        const size = wordCount(text);
+        if (run !== "" && words + size > postParagraphWords) {
+          runs.push(run);
+          run = "";
+          words = 0;
         }
-        run.push(line);
+        run = run === "" ? text : `${run}${joint}${text}`;
+        words += size;
       }
-      runs.push(run.join("\n"));
+      runs.push(run);
       return runs;
     });
 

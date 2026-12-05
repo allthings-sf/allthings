@@ -1146,6 +1146,18 @@ describe("posts about the evening", () => {
     expect(postParagraphs("One.\n\nTwo.")).toEqual(["One.", "Two."]);
   });
 
+  test("cut a long post typed as one line at the ends of its sentences", () => {
+    const sentence = (n: number) =>
+      `Sentence ${n} ${"word ".repeat(18).trim()}.`;
+    const typed = [1, 2, 3, 4, 5].map(sentence).join(" ");
+    const paragraphs = postParagraphs(typed);
+    expect(paragraphs.length).toBeGreaterThan(1);
+    expect(paragraphs.join(" ")).toBe(typed);
+    for (const paragraph of paragraphs) {
+      expect(paragraph.split(/\s+/).length).toBeLessThanOrEqual(45);
+    }
+  });
+
   test("show the blank avatar for an author without one", () => {
     const html = render(event({ posts: [bluesky] }));
     expect(html).toMatch(
