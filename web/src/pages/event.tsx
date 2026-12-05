@@ -1159,11 +1159,14 @@ function PostEntry({
             </span>
           )}
         </p>
-        {post.text.split(/\n{2,}/).map((paragraph) => (
-          <p class="post-text" safe>
-            {paragraph}
-          </p>
-        ))}
+        {post.text
+          .split(/\r?\n[^\S\r\n]*(?:\r?\n[^\S\r\n]*)+/)
+          .filter((paragraph) => paragraph.trim() !== "")
+          .map((paragraph) => (
+            <p class="post-text" safe>
+              {paragraph}
+            </p>
+          ))}
         {post.image !== null && hasSource(post.image, images) ? (
           <Photo photo={post.image} mode={images} sizes={postPhotoSizes} />
         ) : (
