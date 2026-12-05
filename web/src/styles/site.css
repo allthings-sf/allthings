@@ -1073,7 +1073,7 @@ main > section,
    to two or three lines on narrow screens, and read as running text. */
 .talk-title {
   grid-area: title;
-  font-size: var(--at-font-size-small);
+  font-size: var(--at-type-body-size);
   font-weight: 600;
 }
 
@@ -1086,7 +1086,7 @@ main > section,
 /* Every part a person had in the evening, after it: "talk: State of Effect 2026 · MC". */
 .talk-parts {
   grid-area: evening;
-  font-size: var(--at-font-size-small);
+  font-size: var(--at-type-body-size);
 }
 
 /* A row that is one link (a.talk, as on person pages) underlines its title
