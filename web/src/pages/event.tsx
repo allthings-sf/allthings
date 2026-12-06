@@ -1133,7 +1133,7 @@ const postParagraphWords = 45;
 
 /** The space after a sentence's end, but not after an abbreviation such as "Dr." or "e.g.". */
 const abbreviationSafeSentenceEnd =
-  /(?<=[.!?])(?<!\b(?:Dr|Mr|Mrs|Ms|Prof|St|Jr|Sr|vs|e\.g|i\.e)\.)\s+/;
+  /(?<=[.!?]["'”’)\]]*)(?<!\b(?:Dr|Mr|Mrs|Ms|Prof|St|Jr|Sr|vs|e\.g|i\.e)\.)\s+/;
 
 const wordCount = (text: string): number =>
   text.split(/\s+/).filter((word) => word !== "").length;

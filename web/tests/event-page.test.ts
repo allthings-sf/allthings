@@ -1178,6 +1178,14 @@ describe("posts about the evening", () => {
     expect(paragraphs).toEqual([first, second]);
   });
 
+  test("cut a long line after a sentence that ends inside a closing quote", () => {
+    const quoted = (n: number) =>
+      `"Sentence ${n} ${"word ".repeat(16).trim()}."`;
+    const typed = [1, 2, 3].map(quoted).join(" ");
+    const paragraphs = postParagraphs(typed);
+    expect(paragraphs).toEqual([`${quoted(1)} ${quoted(2)}`, quoted(3)]);
+  });
+
   test("show the blank avatar for an author without one", () => {
     const html = render(event({ posts: [bluesky] }));
     expect(html).toMatch(
