@@ -1186,6 +1186,18 @@ describe("posts about the evening", () => {
     expect(paragraphs).toEqual([`${quoted(1)} ${quoted(2)}`, quoted(3)]);
   });
 
+  test("cut a long line after a sentence that ends before any closing bracket", () => {
+    for (const closer of ["}", ")", "]", "»", "”"]) {
+      const sentence = (n: number) =>
+        `Sentence ${n} ${"word ".repeat(16).trim()}.${closer}`;
+      const typed = [1, 2, 3].map(sentence).join(" ");
+      expect(postParagraphs(typed)).toEqual([
+        `${sentence(1)} ${sentence(2)}`,
+        sentence(3),
+      ]);
+    }
+  });
+
   test("show the blank avatar for an author without one", () => {
     const html = render(event({ posts: [bluesky] }));
     expect(html).toMatch(
