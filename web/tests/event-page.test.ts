@@ -1146,6 +1146,58 @@ describe("posts about the evening", () => {
     expect(postParagraphs("One.\n\nTwo.")).toEqual(["One.", "Two."]);
   });
 
+  test("cut a long post typed as one line at the ends of its sentences", () => {
+    const sentence = (n: number) =>
+      `Sentence ${n} ${"word ".repeat(18).trim()}.`;
+    const typed = [1, 2, 3, 4, 5].map(sentence).join(" ");
+    const paragraphs = postParagraphs(typed);
+    expect(paragraphs.length).toBeGreaterThan(1);
+    expect(paragraphs.join(" ")).toBe(typed);
+    for (const paragraph of paragraphs) {
+      expect(paragraph.split(/\s+/).length).toBeLessThanOrEqual(45);
+    }
+  });
+
+  test("keep the typed line break before a long line cut at its sentences", () => {
+    const sentence = (n: number) =>
+      `Sentence ${n} ${"word ".repeat(9).trim()}.`;
+    const long = [1, 2, 3, 4, 5, 6].map(sentence).join(" ");
+    const typed = `Intro.\n${long}`;
+    const paragraphs = postParagraphs(typed);
+    expect(paragraphs[0]?.startsWith("Intro.\nSentence 1 ")).toBe(true);
+    expect(paragraphs.length).toBeGreaterThan(1);
+    for (const paragraph of paragraphs) {
+      expect(paragraph.split(/\s+/).length).toBeLessThanOrEqual(45);
+    }
+  });
+
+  test("do not cut a long line after an abbreviation", () => {
+    const first = `${"word ".repeat(29).trim()}.`;
+    const second = `${"word ".repeat(14).trim()} Dr. Rivera ${"word ".repeat(4).trim()}.`;
+    const paragraphs = postParagraphs(`${first} ${second}`);
+    expect(paragraphs).toEqual([first, second]);
+  });
+
+  test("cut a long line after a sentence that ends inside a closing quote", () => {
+    const quoted = (n: number) =>
+      `"Sentence ${n} ${"word ".repeat(16).trim()}."`;
+    const typed = [1, 2, 3].map(quoted).join(" ");
+    const paragraphs = postParagraphs(typed);
+    expect(paragraphs).toEqual([`${quoted(1)} ${quoted(2)}`, quoted(3)]);
+  });
+
+  test("cut a long line after a sentence that ends before any closing bracket", () => {
+    for (const closer of ["}", ")", "]", "»", "”"]) {
+      const sentence = (n: number) =>
+        `Sentence ${n} ${"word ".repeat(16).trim()}.${closer}`;
+      const typed = [1, 2, 3].map(sentence).join(" ");
+      expect(postParagraphs(typed)).toEqual([
+        `${sentence(1)} ${sentence(2)}`,
+        sentence(3),
+      ]);
+    }
+  });
+
   test("show the blank avatar for an author without one", () => {
     const html = render(event({ posts: [bluesky] }));
     expect(html).toMatch(
