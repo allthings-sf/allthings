@@ -85,18 +85,25 @@ export function simpleDate(instant: string): string {
 
 /** "Wed Sep 30": the day of an evening. */
 export function day(instant: string, zone: string = timeZone): string {
-  const { weekDay, month, day: date } = local(instant, zone);
+  return dayLabel(local(instant, zone));
+}
+
+function dayLabel({ weekDay, month, day: date }: Local): string {
   return `${weekdays[weekDay] ?? ""} ${months[month - 1] ?? ""} ${date}`;
 }
 
 /** "Wed Sep 30, 2026": the day of an evening, on its own page. */
 export function fullDate(instant: string): string {
-  return `${day(instant)}, ${local(instant).year}`;
+  const parts = local(instant);
+  return `${dayLabel(parts)}, ${parts.year}`;
 }
 
 /** "5:30 PM": the time of an evening. */
 export function clockTime(instant: string, zone: string = timeZone): string {
-  const { hour, minute } = local(instant, zone);
+  return clockLabel(local(instant, zone));
+}
+
+function clockLabel({ hour, minute }: Local): string {
   const twelveHour = hour % 12 === 0 ? 12 : hour % 12;
   return `${twelveHour}:${twoDigits(minute)} ${hour < 12 ? "AM" : "PM"}`;
 }
@@ -110,12 +117,18 @@ export function timeRange(
   end: string,
   zone: string = timeZone,
 ): string {
-  const [from, to] = [clockTime(start, zone), clockTime(end, zone)];
+  return rangeLabel(local(start, zone), local(end, zone));
+}
+
+function rangeLabel(start: Local, end: Local): string {
+  const from = clockLabel(start);
+  const to = clockLabel(end);
   if (
-    day(start, zone) !== day(end, zone) ||
-    local(start, zone).year !== local(end, zone).year
+    start.year !== end.year ||
+    start.month !== end.month ||
+    start.day !== end.day
   ) {
-    return `${from} – ${day(end, zone)}, ${to}`;
+    return `${from} – ${dayLabel(end)}, ${to}`;
   }
   const [fromClock = "", fromHalf] = from.split(" ");
   const [toClock = "", toHalf] = to.split(" ");
@@ -221,16 +234,15 @@ export function yourTimeParts(
   end: string,
   zone: string | undefined = readerZone,
 ): YourTime | null {
-  if (zone === undefined) return null;
-  if (
-    sameClock(local(start), local(start, zone)) &&
-    sameClock(local(end), local(end, zone))
-  ) {
-    return null;
-  }
+  if (zone === undefined || zone === timeZone) return null;
+  const here = local(start);
+  const from = local(start, zone);
+  const to = local(end, zone);
+  if (sameClock(here, from) && sameClock(local(end), to)) return null;
+  const date = dayLabel(from);
   return {
-    day: day(start, zone) === day(start) ? null : day(start, zone),
-    clock: timeRange(start, end, zone),
+    day: date === dayLabel(here) ? null : date,
+    clock: rangeLabel(from, to),
     zone: zoneName(start, zone),
   };
 }
